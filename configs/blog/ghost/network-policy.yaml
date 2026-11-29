@@ -1,0 +1,122 @@
+---
+# Outbound limits for the blog namespace.
+#
+# Without these, a pod here could connect to anything: other apps in the cluster and
+# every device on the home network. If Ghost were ever broken into (a poisoned update,
+# a malicious upload), that is how an intruder would move on to the rest of the house.
+#
+# With these, each pod can reach only what its job needs:
+#
+#   ghost            its database, the publisher, and the internet (R2 for pictures,
+#                    and the sites Ghost fetches previews from for bookmark cards)
+#   ghost-publisher  Ghost, and the internet over https (GitHub and the npm registry)
+#   ghost-mysql      nothing at all
+#   every pod        the cluster's DNS, to look up names
+#
+# "The internet" here deliberately leaves out every private address: the cluster's own
+# ranges, the home network and its VLANs. 172.42.0.0 is listed by hand because the
+# home network uses it and it is not one of the standard private ranges.
+#
+# Inbound rules are separate: see the NetworkPolicy for ghost-mysql in manifests.yaml
+# and for ghost-publisher in publisher.yaml.
+
+# 1. The starting point for every pod in the namespace: DNS and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-egress-dns-only
+  namespace: blog
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 2. Ghost
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ghost-egress
+  namespace: blog
+spec:
+  podSelector:
+    matchLabels:
+      app: ghost
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ghost-mysql
+      ports:
+        - protocol: TCP
+          port: 3306
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ghost-publisher
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 172.42.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+---
+# 3. Publisher
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ghost-publisher-egress
+  namespace: blog
+spec:
+  podSelector:
+    matchLabels:
+      app: ghost-publisher
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ghost
+      ports:
+        - protocol: TCP
+          port: 2368
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 172.42.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
