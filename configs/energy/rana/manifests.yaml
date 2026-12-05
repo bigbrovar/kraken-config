@@ -60,7 +60,11 @@ spec:
                     values: ["amd64"]
       containers:
         - name: rana
-          image: ghcr.io/bigbrovar/rana:latest
+          # Deployed by the build's own tag, not "latest", as Rana's deploy notes
+          # ask: what runs is what this file says, and a pod restart cannot pull
+          # in a newer build by surprise. To roll out a new build, change this
+          # tag to the "sha-" tag of the commit on Rana's main.
+          image: ghcr.io/bigbrovar/rana:sha-c34bce9
           imagePullPolicy: Always
           ports:
             - name: http
