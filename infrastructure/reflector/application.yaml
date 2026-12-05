@@ -16,7 +16,7 @@ spec:
   source:
     repoURL: https://emberstack.github.io/helm-charts
     chart: reflector
-    targetRevision: 9.1.38  # Latest stable version
+    targetRevision: 9.1.45  # Latest stable version
     helm:
       valuesObject:
         # Resource limits
