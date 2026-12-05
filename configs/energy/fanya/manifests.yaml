@@ -1,0 +1,155 @@
+---
+# Fanya: the personal weather station dashboard.
+# Code and image: https://github.com/bigbrovar/fanya
+#
+# The live readings come from InfluxDB, the same place Rana reads from: the
+# newest value of each helio/weather/... topic. Home Assistant publishes
+# those topics from the Ecowitt gateway, and Telegraf stores them.
+#
+# The History page reads the daily log from a file inside the image. It
+# does not use InfluxDB yet.
+#
+# It lives in the energy namespace, beside InfluxDB and Rana, so it can
+# use the InfluxDB token that is already sealed there.
+#
+# Home network only for now: fanya.homelab.org.ng through the Ingress at
+# the bottom. The public address (fanya.openculture.org.ng) comes later,
+# with a Cloudflare Tunnel and its sealed token, the way Rana does it.
+
+# 1. Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fanya
+  namespace: energy
+  labels:
+    app: fanya
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fanya
+  template:
+    metadata:
+      labels:
+        app: fanya
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/bigbrovar/fanya:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Talk to InfluxDB inside the cluster.
+            - name: INFLUX_URL
+              value: http://influxdb.energy.svc.cluster.local:8086
+            # Shares Rana's read-only InfluxDB token for now, to avoid sealing
+            # a new secret. Give Fanya its own token when convenient.
+            - name: INFLUX_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rana-secrets
+                  key: influx-token
+            # How often to ask InfluxDB for the newest readings.
+            - name: POLL_SECONDS
+              value: "10"
+            # Used to work out where the sun is, for the window scene.
+            - name: STATION_LAT
+              value: "9.06"
+            - name: STATION_LON
+              value: "7.49"
+            - name: STATION_NAME
+              value: Abuja
+            - name: TZ
+              value: Africa/Lagos
+          # /healthz answers even when InfluxDB cannot be reached, so a database
+          # outage never causes a restart. The page says so itself.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+# 2. Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: fanya
+  namespace: energy
+  labels:
+    app: fanya
+spec:
+  type: ClusterIP
+  selector:
+    app: fanya
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+# 3. Ingress: home network only. AdGuard Home and pfSense resolve this
+# name to the cluster's ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fanya
+  namespace: energy
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    # DOUBLE-LOCK: Stop cert-manager from overwriting the secret
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - fanya.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: fanya.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fanya
+                port:
+                  name: http
