@@ -7,17 +7,17 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
   annotations:
-    # After the other apps. Fanya depends on nothing in the cluster yet.
+    # After InfluxDB and Rana, whose sealed secret holds the token Fanya uses.
     argocd.argoproj.io/sync-wave: "55"
 spec:
   project: default
   source:
     repoURL: 'https://github.com/bigbrovar/kraken-config.git'
     targetRevision: HEAD
-    path: configs/weather/fanya
+    path: configs/energy/fanya
   destination:
     server: 'https://kubernetes.default.svc'
-    namespace: weather
+    namespace: energy
   syncPolicy:
     automated:
       prune: true

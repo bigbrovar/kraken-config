@@ -2,14 +2,15 @@
 # Fanya: the personal weather station dashboard.
 # Code and image: https://github.com/bigbrovar/fanya
 #
-# The app asks the Ecowitt GW2000 gateway for its live readings over the
-# home network, at http://172.42.0.46/get_livedata_info. The gateway is on
-# the same network as the k3s nodes, so no firewall rule is needed. If the
-# gateway ever moves to another network, pfSense must let the k3s nodes
-# reach it on TCP 80.
+# The live readings come from InfluxDB, the same place Rana reads from: the
+# newest value of each helio/weather/... topic. Home Assistant publishes
+# those topics from the Ecowitt gateway, and Telegraf stores them.
 #
 # The History page reads the daily log from a file inside the image. It
 # does not use InfluxDB yet.
+#
+# It lives in the energy namespace, beside InfluxDB and Rana, so it can
+# use the InfluxDB token that is already sealed there.
 #
 # Home network only for now: fanya.homelab.org.ng through the Ingress at
 # the bottom. The public address (fanya.openculture.org.ng) comes later,
@@ -20,11 +21,10 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fanya
-  namespace: weather
+  namespace: energy
   labels:
     app: fanya
 spec:
-  # One copy only, so the gateway has a single client polling it.
   replicas: 1
   selector:
     matchLabels:
@@ -49,10 +49,17 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # The GW2000 gateway. Its address is a static mapping in pfSense.
-            - name: GW_HOST
-              value: "172.42.0.46"
-            # The WS90 sends a new reading about every 9 seconds.
+            # Talk to InfluxDB inside the cluster.
+            - name: INFLUX_URL
+              value: http://influxdb.energy.svc.cluster.local:8086
+            # Shares Rana's read-only InfluxDB token for now, to avoid sealing
+            # a new secret. Give Fanya its own token when convenient.
+            - name: INFLUX_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rana-secrets
+                  key: influx-token
+            # How often to ask InfluxDB for the newest readings.
             - name: POLL_SECONDS
               value: "10"
             # Used to work out where the sun is, for the window scene.
@@ -64,8 +71,8 @@ spec:
               value: Abuja
             - name: TZ
               value: Africa/Lagos
-          # /healthz answers even when the gateway cannot be reached, so an
-          # unplugged gateway never causes a restart. The page says so itself.
+          # /healthz answers even when InfluxDB cannot be reached, so a database
+          # outage never causes a restart. The page says so itself.
           startupProbe:
             httpGet:
               path: /healthz
@@ -103,7 +110,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: fanya
-  namespace: weather
+  namespace: energy
   labels:
     app: fanya
 spec:
@@ -122,7 +129,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: fanya
-  namespace: weather
+  namespace: energy
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
