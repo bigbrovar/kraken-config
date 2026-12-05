@@ -2,15 +2,22 @@
 # Fanya: the personal weather station dashboard.
 # Code and image: https://github.com/bigbrovar/fanya
 #
-# The live readings come from InfluxDB, the same place Rana reads from: the
-# newest value of each helio/weather/... topic. Home Assistant publishes
-# those topics from the Ecowitt gateway, and Telegraf stores them.
+# Where the live readings come from:
+#   1. MQTT: the helio/weather/... topics that Home Assistant publishes from
+#      the Ecowitt gateway. This is the normal source.
+#   2. The gateway itself, at http://172.42.0.46/get_livedata_info, asked
+#      directly whenever MQTT has been quiet for two minutes. This keeps the
+#      page live through a broker or Home Assistant outage. The gateway is
+#      on the same network as the k3s nodes, so no firewall rule is needed.
+#      If its address changes, change GW_HOST below.
+#   3. InfluxDB fills in readings MQTT has not sent since the app started
+#      (rain totals can sit unchanged for weeks) and draws the 24 hour charts.
 #
 # The History page reads the daily log from a file inside the image. It
 # does not use InfluxDB yet.
 #
-# It lives in the energy namespace, beside InfluxDB and Rana, so it can
-# use the InfluxDB token that is already sealed there.
+# It lives in the energy namespace, beside Mosquitto, InfluxDB and Rana, so
+# it can use the broker login and InfluxDB token already sealed there.
 #
 # Home network only for now: fanya.homelab.org.ng through the Ingress at
 # the bottom. The public address (fanya.openculture.org.ng) comes later,
@@ -49,6 +56,25 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            # The broker inside the cluster, on its local listener, the way
+            # Telegraf and the Deye app reach it.
+            - name: MQTT_HOST
+              value: mosquitto.energy.svc.cluster.local
+            # Shares Telegraf's broker login for now, to avoid sealing a new
+            # secret. Give Fanya its own user when convenient.
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: telegraf-secrets
+                  key: mqtt-username
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: telegraf-secrets
+                  key: mqtt-password
+            # The GW2000 gateway, asked directly only when MQTT goes quiet.
+            - name: GW_HOST
+              value: "172.42.0.46"
             # Talk to InfluxDB inside the cluster.
             - name: INFLUX_URL
               value: http://influxdb.energy.svc.cluster.local:8086
@@ -59,7 +85,7 @@ spec:
                 secretKeyRef:
                   name: rana-secrets
                   key: influx-token
-            # How often to ask InfluxDB for the newest readings.
+            # How often to ask the gateway while it is standing in for MQTT.
             - name: POLL_SECONDS
               value: "10"
             # Used to work out where the sun is, for the window scene.
@@ -71,8 +97,8 @@ spec:
               value: Abuja
             - name: TZ
               value: Africa/Lagos
-          # /healthz answers even when InfluxDB cannot be reached, so a database
-          # outage never causes a restart. The page says so itself.
+          # /healthz answers even when no source can be reached, so an outage
+          # elsewhere never causes a restart. The page says so itself.
           startupProbe:
             httpGet:
               path: /healthz
