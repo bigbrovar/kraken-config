@@ -23,12 +23,13 @@ open. `AGENTS.md` in the fanya repo has the fuller story.
 
 Weather is not energy, but everything Fanya talks to lives there, and a
 Secret cannot be used from another namespace. Being in `energy` let Fanya
-go live without sealing a single new secret. It borrows three:
+go live without sealing a single new secret. It borrows these:
 
 | Secret | Key | Used for |
 | --- | --- | --- |
 | `telegraf-secrets` | `mqtt-username`, `mqtt-password` | Logging in to Mosquitto to read the weather topics. The Deye app borrows the same login. |
 | `rana-secrets` | `influx-token` | Reading InfluxDB. This is Rana's read-only token. |
+| `rana-secrets` | `turnstile-secret` | The human check in front of History. Fanya uses Rana's Turnstile widget. |
 | `influxdb-auth` | `admin-token` | The load Job only, to write the daily log. The rollup setup Job uses it the same way. |
 
 Each of these should become Fanya's own when convenient. The admin token
@@ -52,6 +53,21 @@ Set by the environment variables on the Deployment:
 `DAILY_SOURCE=influx` makes the History page read the daily log from InfluxDB.
 If InfluxDB has nothing for a range, the app answers from the file inside
 its image, so that page cannot go blank.
+
+## The human check on History
+
+Visitors who reach Fanya through Cloudflare pass a Turnstile check before
+the History data is served, and are limited to 30 History reads a minute.
+Rana does the same for its zoom and stats. The Now page is open to everyone.
+
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` are Rana's. The widget in
+  Cloudflare (Turnstile, then the widget's settings, Hostname Management)
+  must list Fanya's public hostname, or the check will not render there.
+- `TRUSTED_HOSTS` names the home address. A request for it that did not
+  come through Cloudflare skips the check and the limits.
+- If the secret is missing, History is locked for outside visitors, not
+  opened. The home address is unaffected.
+- To switch the check off, set `TURNSTILE_SITE_KEY` to an empty value.
 
 ## The load Job
 
@@ -91,6 +107,7 @@ restart of the pod picks up the newest build.
 | 227 | Added the app, first in a `weather` namespace, then moved to `energy`, reading live data from InfluxDB. |
 | 228 | Changed the live source to MQTT, with the gateway as stand-in. |
 | 229 | Added the load Job and switched the History page to InfluxDB. |
+| 231 | Turned on the human check in front of History. |
 
 ## Open items
 
@@ -100,4 +117,4 @@ restart of the pod picks up the newest build.
    3 December 2026. It belongs beside the rollup task in `configs/energy/influxdb/`.
 3. Fanya's own broker login and InfluxDB tokens, in a sealed `fanya-secrets`.
 4. The public route in code, when Cloudflare moves to code.
-5. The public address has no limits or human check, unlike Rana's.
+5. Fanya's own Turnstile widget, so it does not share Rana's.

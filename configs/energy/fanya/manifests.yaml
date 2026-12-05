@@ -87,6 +87,23 @@ spec:
                 secretKeyRef:
                   name: rana-secrets
                   key: influx-token
+            # Human check (Cloudflare Turnstile) in front of the History data, for
+            # visitors from the internet. Fanya uses Rana's widget: the site key
+            # is public, and the secret is the one already sealed for Rana. The
+            # widget must list fanya.openculture.org.ng in Cloudflare. Leave the
+            # site key empty to switch the check off.
+            - name: TURNSTILE_SITE_KEY
+              value: "0x4AAAAAAGFA4up-W1l8uUIP"
+            - name: TURNSTILE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: rana-secrets
+                  key: turnstile-secret
+                  optional: true
+            # The home address is served by the cluster's own ingress and is
+            # trusted: no human check and no per-visitor limits.
+            - name: TRUSTED_HOSTS
+              value: fanya.homelab.org.ng
             # Read the History page's daily log from InfluxDB, not the file.
             - name: DAILY_SOURCE
               value: influx
