@@ -13,8 +13,10 @@
 #   3. InfluxDB fills in readings MQTT has not sent since the app started
 #      (rain totals can sit unchanged for weeks) and draws the 24 hour charts.
 #
-# The History page reads the daily log from a file inside the image. It
-# does not use InfluxDB yet.
+# The History page reads the daily log from InfluxDB (measurement
+# weather_daily in the solar_5m bucket). The Job at the bottom loads the
+# log that ships inside the image into InfluxDB after every sync. If
+# InfluxDB has nothing to give, the app answers from that file instead.
 #
 # It lives in the energy namespace, beside Mosquitto, InfluxDB and Rana, so
 # it can use the broker login and InfluxDB token already sealed there.
@@ -85,6 +87,9 @@ spec:
                 secretKeyRef:
                   name: rana-secrets
                   key: influx-token
+            # Read the History page's daily log from InfluxDB, not the file.
+            - name: DAILY_SOURCE
+              value: influx
             # How often to ask the gateway while it is standing in for MQTT.
             - name: POLL_SECONDS
               value: "10"
@@ -179,3 +184,60 @@ spec:
                 name: fanya
                 port:
                   name: http
+
+---
+# 4. Job: loads the daily log that ships inside the image into InfluxDB.
+#
+# It runs after each sync of the fanya app. It is safe to re-run: a day
+# that is already in InfluxDB is replaced by the same values, never
+# duplicated, and it never deletes anything. It uses the admin token the
+# way the rollup setup Job does, because the bucket is not one Fanya's
+# read-only token can write to.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fanya-load-daily
+  namespace: energy
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: load
+          image: ghcr.io/bigbrovar/fanya:latest
+          imagePullPolicy: Always
+          command: ["node", "tools/load_daily.js"]
+          env:
+            - name: INFLUX_URL
+              value: http://influxdb.energy.svc.cluster.local:8086
+            - name: INFLUX_ORG
+              value: homelab
+            - name: INFLUX_DAILY_BUCKET
+              value: solar_5m
+            - name: INFLUX_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: influxdb-auth
+                  key: admin-token
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
