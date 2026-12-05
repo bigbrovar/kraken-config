@@ -1,0 +1,148 @@
+---
+# Fanya: the personal weather station dashboard.
+# Code and image: https://github.com/bigbrovar/fanya
+#
+# The app asks the Ecowitt GW2000 gateway for its live readings over the
+# home network, at http://172.42.0.46/get_livedata_info. The gateway is on
+# the same network as the k3s nodes, so no firewall rule is needed. If the
+# gateway ever moves to another network, pfSense must let the k3s nodes
+# reach it on TCP 80.
+#
+# The History page reads the daily log from a file inside the image. It
+# does not use InfluxDB yet.
+#
+# Home network only for now: fanya.homelab.org.ng through the Ingress at
+# the bottom. The public address (fanya.openculture.org.ng) comes later,
+# with a Cloudflare Tunnel and its sealed token, the way Rana does it.
+
+# 1. Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fanya
+  namespace: weather
+  labels:
+    app: fanya
+spec:
+  # One copy only, so the gateway has a single client polling it.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fanya
+  template:
+    metadata:
+      labels:
+        app: fanya
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/bigbrovar/fanya:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The GW2000 gateway. Its address is a static mapping in pfSense.
+            - name: GW_HOST
+              value: "172.42.0.46"
+            # The WS90 sends a new reading about every 9 seconds.
+            - name: POLL_SECONDS
+              value: "10"
+            # Used to work out where the sun is, for the window scene.
+            - name: STATION_LAT
+              value: "9.06"
+            - name: STATION_LON
+              value: "7.49"
+            - name: STATION_NAME
+              value: Abuja
+            - name: TZ
+              value: Africa/Lagos
+          # /healthz answers even when the gateway cannot be reached, so an
+          # unplugged gateway never causes a restart. The page says so itself.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+# 2. Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: fanya
+  namespace: weather
+  labels:
+    app: fanya
+spec:
+  type: ClusterIP
+  selector:
+    app: fanya
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+# 3. Ingress: home network only. AdGuard Home and pfSense resolve this
+# name to the cluster's ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fanya
+  namespace: weather
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    # DOUBLE-LOCK: Stop cert-manager from overwriting the secret
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - fanya.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: fanya.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fanya
+                port:
+                  name: http
