@@ -52,7 +52,11 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          image: ghcr.io/bigbrovar/fanya:latest
+          # Deployed by the build's own tag, not "latest", the same as Rana: what runs is
+          # what this file says, and merging a change to this line is what rolls the app
+          # out. No pod restart by hand is needed. To roll out a new build, change this
+          # tag to the "sha-" tag of the commit on Fanya's main.
+          image: ghcr.io/bigbrovar/fanya:sha-4e88079
           imagePullPolicy: Always
           ports:
             - name: http
