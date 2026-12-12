@@ -36,11 +36,30 @@ data:
       username = "$MQTT_USERNAME"
       password = "$MQTT_PASSWORD"
 
+      # auto_float: numbers are stored as floats, as before. A payload that
+      # is not a number stays text instead of failing to parse, and the
+      # processor below drops it. Without this, text topics under helio/
+      # (the Node-RED forecast publishes forecast_label and timestamp)
+      # logged "strconv.ParseFloat ... invalid syntax" errors every hour.
       data_format = "value"
-      data_type = "float"
+      data_type = "auto_float"
 
       [inputs.mqtt_consumer.tags]
         source = "victron"
+
+    # Drop text readings. Every reading shares the measurement mqtt_consumer
+    # and the float field "value", so a text value would be a field type
+    # conflict in InfluxDB. The text topics carry nothing new:
+    # forecast_severity gives the forecast level as a number, and InfluxDB
+    # already timestamps each point.
+    [[processors.starlark]]
+      namepass = ["mqtt_consumer"]
+      source = '''
+    def apply(metric):
+        if type(metric.fields.get("value")) == "string":
+            return None
+        return metric
+    '''
 
 ---
 apiVersion: apps/v1
@@ -50,6 +69,10 @@ metadata:
   namespace: energy
   labels:
     app: telegraf
+  annotations:
+    # The config is mounted with subPath, so a ConfigMap change never reaches
+    # the running pod. Reloader restarts it when telegraf-config changes.
+    configmap.reloader.stakater.com/reload: "telegraf-config"
 spec:
   replicas: 1
   # One MQTT consumer at a time: two pods with the same client would keep
