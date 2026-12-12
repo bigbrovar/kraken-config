@@ -1,0 +1,465 @@
+---
+# Recyclarr: syncs quality profiles and custom formats into Radarr and
+# Sonarr from the config below (formats from the TRaSH Guides).
+# Runs once a day as a CronJob. See docs/ai-notes/2026-12-12-recyclarr.md.
+#
+# To change what Radarr or Sonarr prefer, edit recyclarr.yml below, not the
+# apps' web UIs: the next run puts back whatever is set here, for the two
+# profiles it manages (HD-1080p and Ultra-HD).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: recyclarr-config
+  namespace: media
+  labels:
+    app: recyclarr
+data:
+  recyclarr.yml: |
+    # Recyclarr: keeps the quality profiles and custom formats in Radarr and
+    # Sonarr in step with this file. Formats come from the TRaSH Guides.
+    #
+    # What it sets, in short:
+    # - Audio matters. Releases are scored by their audio. Stereo and mono are
+    #   rejected outright; 5.1 or better is the minimum. TrueHD Atmos and DTS:X
+    #   score highest, then lossless (TrueHD, DTS-HD MA), then DD+ Atmos, DD+,
+    #   DTS, DD.
+    # - Upgrades are on, until the file has Atmos or DTS:X (score 500).
+    # - Two profiles per app, the ones that already exist and that Seerr uses:
+    #   HD-1080p (the default) and Ultra-HD (pick it in Seerr for 4K).
+    # - Junk is rejected: BR-DISK, LQ groups, 3D, upscaled releases.
+    #
+    # Every other profile (Any, SD, HD-720p, ...) is left alone. In Sonarr that
+    # means the series on "Any" are not affected.
+    #
+    # The API keys and URLs come from environment variables.
+
+    radarr:
+      radarr:
+        base_url: !env_var RADARR_URL
+        api_key: !env_var RADARR_API_KEY
+        delete_old_custom_formats: true
+
+        quality_profiles:
+          - name: HD-1080p
+            reset_unmatched_scores:
+              enabled: true
+            upgrade:
+              allowed: true
+              until_quality: Bluray-1080p
+              until_score: 500
+            # 5.1 or better, or a surround codec. A release with no audio
+            # information, or only AAC with no channel count, scores 0 and is
+            # not grabbed.
+            min_format_score: 30
+            quality_sort: top
+            qualities:
+              # Remux stays allowed and on top, as before, so files already in
+              # Remux are not "upgraded" down to an encode.
+              - name: Remux-1080p
+              - name: Bluray-1080p
+              - name: WEB 1080p
+                qualities:
+                  - WEBDL-1080p
+                  - WEBRip-1080p
+
+          - name: Ultra-HD
+            reset_unmatched_scores:
+              enabled: true
+            upgrade:
+              allowed: true
+              until_quality: Bluray-2160p
+              until_score: 700
+            min_format_score: 30
+            quality_sort: top
+            qualities:
+              - name: Remux-2160p
+              - name: Bluray-2160p
+              - name: WEB 2160p
+                qualities:
+                  - WEBDL-2160p
+                  - WEBRip-2160p
+
+        custom_formats:
+          # Audio codecs
+          - trash_ids:
+              - 496f355514737f7d83bf7aa4d24f8169  # TrueHD ATMOS
+              - 2f22d89048b01681dde8afe203bf2e95  # DTS X
+            assign_scores_to:
+              - name: HD-1080p
+                score: 500
+              - name: Ultra-HD
+                score: 500
+          - trash_ids:
+              - 417804f7f2c4308c1f4c5d380d4c4475  # ATMOS (undefined)
+              - 1af239278386be2919e1bcee0bde047e  # DD+ ATMOS
+            assign_scores_to:
+              - name: HD-1080p
+                score: 400
+              - name: Ultra-HD
+                score: 400
+          - trash_ids:
+              - 3cafb66171b47f226146a0770576870f  # TrueHD
+              - dcf3ec6938fa32445f590a4da84256cd  # DTS-HD MA
+            assign_scores_to:
+              - name: HD-1080p
+                score: 300
+              - name: Ultra-HD
+                score: 300
+          - trash_ids:
+              - a570d4a0e56a2874b64e5bfa55202a1b  # FLAC
+              - e7c2fcae07cbada050a0af3357491d7b  # PCM
+            assign_scores_to:
+              - name: HD-1080p
+                score: 250
+              - name: Ultra-HD
+                score: 250
+          - trash_ids:
+              - 8e109e50e0a0b83a5098b056e13bf6db  # DTS-HD HRA
+            assign_scores_to:
+              - name: HD-1080p
+                score: 200
+              - name: Ultra-HD
+                score: 200
+          - trash_ids:
+              - 185f1dd7264c4562b9022d963ac37424  # DD+
+              - f9f847ac70a0af62ea4a08280b859636  # DTS-ES
+            assign_scores_to:
+              - name: HD-1080p
+                score: 150
+              - name: Ultra-HD
+                score: 150
+          - trash_ids:
+              - 1c1a4c5e823891c75bc50380a6866f73  # DTS
+            assign_scores_to:
+              - name: HD-1080p
+                score: 120
+              - name: Ultra-HD
+                score: 120
+          - trash_ids:
+              - c2998bd0d90ed5621d8df281e839436e  # DD
+            assign_scores_to:
+              - name: HD-1080p
+                score: 100
+              - name: Ultra-HD
+                score: 100
+          - trash_ids:
+              - 240770601cc226190c367ef59aba7463  # AAC
+              - a061e2e700f81932daf888599f8a8273  # Opus
+              - 6ba9033150e7896bdc9ec4b44f2b230f  # MP3
+            assign_scores_to:
+              - name: HD-1080p
+                score: 0
+              - name: Ultra-HD
+                score: 0
+
+          # Audio channels
+          - trash_ids:
+              - e77382bcfeba57cb83744c9c5449b401  # 7.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 50
+              - name: Ultra-HD
+                score: 50
+          - trash_ids:
+              - 6fd7b090c3f7317502ab3b63cc7f51e3  # 6.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 40
+              - name: Ultra-HD
+                score: 40
+          - trash_ids:
+              - 77ff61788dfe1097194fd8743d7b4524  # 5.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 30
+              - name: Ultra-HD
+                score: 30
+          - trash_ids:
+              - 89dac1be53d5268a7e10a19d3c896826  # 2.0 Stereo
+              - b124be9b146540f8e62f98fe32e49a2a  # 1.0 Mono
+            assign_scores_to:
+              - name: HD-1080p
+                score: -10000
+              - name: Ultra-HD
+                score: -10000
+
+          # 4K picture
+          - trash_ids:
+              - 493b6d1dbec3c3364c59d7607f7e3405  # HDR (any HDR format)
+            assign_scores_to:
+              - name: Ultra-HD
+                score: 200
+          - trash_ids:
+              - 923b6abef9b17f937fab56cfcf89e1f1  # DV (w/o HDR fallback)
+              - 9c38ebb7384dada637be8899efa68e6f  # SDR
+            assign_scores_to:
+              - name: Ultra-HD
+                score: -10000
+
+          # Unwanted
+          - trash_ids:
+              - ed38b889b31be83fda192888e2286d83  # BR-DISK
+              - 90a6f9a284dff5103f6346090e6280c8  # LQ
+              - e204b80c87be9497a8a6eaff48f72905  # LQ (Release Title)
+              - b8cd450cbfa689c0259a01d9e29ba3d6  # 3D
+              - bfd8eb01832d646a0a89c4deb46f8564  # Upscaled
+            assign_scores_to:
+              - name: HD-1080p
+                score: -10000
+              - name: Ultra-HD
+                score: -10000
+
+    sonarr:
+      sonarr:
+        base_url: !env_var SONARR_URL
+        api_key: !env_var SONARR_API_KEY
+        delete_old_custom_formats: true
+
+        quality_profiles:
+          - name: HD-1080p
+            reset_unmatched_scores:
+              enabled: true
+            upgrade:
+              allowed: true
+              until_quality: Bluray-1080p
+              until_score: 500
+            min_format_score: 30
+            quality_sort: top
+            qualities:
+              - name: Bluray-1080p
+              - name: WEB 1080p
+                qualities:
+                  - WEBDL-1080p
+                  - WEBRip-1080p
+
+          - name: Ultra-HD
+            reset_unmatched_scores:
+              enabled: true
+            upgrade:
+              allowed: true
+              until_quality: Bluray-2160p
+              until_score: 700
+            min_format_score: 30
+            quality_sort: top
+            qualities:
+              - name: Bluray-2160p
+              - name: WEB 2160p
+                qualities:
+                  - WEBDL-2160p
+                  - WEBRip-2160p
+
+        custom_formats:
+          # Audio codecs
+          - trash_ids:
+              - 0d7824bb924701997f874e7ff7d4844a  # TrueHD ATMOS
+              - 9d00418ba386a083fbf4d58235fc37ef  # DTS X
+            assign_scores_to:
+              - name: HD-1080p
+                score: 500
+              - name: Ultra-HD
+                score: 500
+          - trash_ids:
+              - b6fbafa7942952a13e17e2b1152b539a  # ATMOS (undefined)
+              - 4232a509ce60c4e208d13825b7c06264  # DD+ ATMOS
+            assign_scores_to:
+              - name: HD-1080p
+                score: 400
+              - name: Ultra-HD
+                score: 400
+          - trash_ids:
+              - 1808e4b9cee74e064dfae3f1db99dbfe  # TrueHD
+              - c429417a57ea8c41d57e6990a8b0033f  # DTS-HD MA
+            assign_scores_to:
+              - name: HD-1080p
+                score: 300
+              - name: Ultra-HD
+                score: 300
+          - trash_ids:
+              - 851bd64e04c9374c51102be3dd9ae4cc  # FLAC
+              - 30f70576671ca933adbdcfc736a69718  # PCM
+            assign_scores_to:
+              - name: HD-1080p
+                score: 250
+              - name: Ultra-HD
+                score: 250
+          - trash_ids:
+              - cfa5fbd8f02a86fc55d8d223d06a5e1f  # DTS-HD HRA
+            assign_scores_to:
+              - name: HD-1080p
+                score: 200
+              - name: Ultra-HD
+                score: 200
+          - trash_ids:
+              - 63487786a8b01b7f20dd2bc90dd4a477  # DD+
+              - c1a25cd67b5d2e08287c957b1eb903ec  # DTS-ES
+            assign_scores_to:
+              - name: HD-1080p
+                score: 150
+              - name: Ultra-HD
+                score: 150
+          - trash_ids:
+              - 5964f2a8b3be407d083498e4459d05d0  # DTS
+            assign_scores_to:
+              - name: HD-1080p
+                score: 120
+              - name: Ultra-HD
+                score: 120
+          - trash_ids:
+              - dbe00161b08a25ac6154c55f95e6318d  # DD
+            assign_scores_to:
+              - name: HD-1080p
+                score: 100
+              - name: Ultra-HD
+                score: 100
+          - trash_ids:
+              - a50b8a0c62274a7c38b09a9619ba9d86  # AAC
+              - 28f6ef16d61e2d1adfce3156ed8257e3  # Opus
+              - 3e8b714263b26f486972ee1e0fe7606c  # MP3
+            assign_scores_to:
+              - name: HD-1080p
+                score: 0
+              - name: Ultra-HD
+                score: 0
+
+          # Audio channels
+          - trash_ids:
+              - 204c8c3e7315bb0ea81332774fa888d6  # 7.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 50
+              - name: Ultra-HD
+                score: 50
+          - trash_ids:
+              - 9fb6d778592c293467437593ef394bf1  # 6.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 40
+              - name: Ultra-HD
+                score: 40
+          - trash_ids:
+              - 3fbafa924f361e66fbc6187af82dfa85  # 5.1 Surround
+            assign_scores_to:
+              - name: HD-1080p
+                score: 30
+              - name: Ultra-HD
+                score: 30
+          - trash_ids:
+              - 834e534f103938853ffced4203b53e72  # 2.0 Stereo
+              - bd6dd5e043aa27ff4696a08d011c7d96  # 1.0 Mono
+            assign_scores_to:
+              - name: HD-1080p
+                score: -10000
+              - name: Ultra-HD
+                score: -10000
+
+          # 4K picture
+          - trash_ids:
+              - 505d871304820ba7106b693be6fe4a9e  # HDR (any HDR format)
+            assign_scores_to:
+              - name: Ultra-HD
+                score: 200
+          - trash_ids:
+              - 9b27ab6498ec0f31a3353992e19434ca  # DV (w/o HDR fallback)
+              - 2016d1676f5ee13a5b7257ff86ac9a93  # SDR
+            assign_scores_to:
+              - name: Ultra-HD
+                score: -10000
+
+          # Unwanted
+          - trash_ids:
+              - 85c61753df5da1fb2aab6f2a47426b09  # BR-DISK
+              - 9c11cd3f07101cdba90a2d81cf0e56b4  # LQ
+              - e2315f990da2e2cbfc9fa5b7a6fcfe48  # LQ (Release Title)
+              - 23297a736ca77c0fc8e70f8edd7ee56c  # Upscaled
+            assign_scores_to:
+              - name: HD-1080p
+                score: -10000
+              - name: Ultra-HD
+                score: -10000
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: recyclarr
+  namespace: media
+  labels:
+    app: recyclarr
+spec:
+  # 04:30 Lagos time, after the night's downloads and before the morning.
+  schedule: "30 4 * * *"
+  timeZone: "Africa/Lagos"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: recyclarr
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+          containers:
+            - name: recyclarr
+              # 9.0.0 (2026-11-27) is a new major and 9.1.0 is from 2026-12-12.
+              image: ghcr.io/recyclarr/recyclarr:8.8.1
+              args: ["sync"]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              env:
+                - name: TZ
+                  value: "Africa/Lagos"
+                - name: RADARR_URL
+                  value: "http://radarr.media.svc.cluster.local:7878"
+                - name: SONARR_URL
+                  value: "http://sonarr.media.svc.cluster.local:8989"
+                - name: RADARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: recyclarr-secrets
+                      key: radarr-api-key
+                - name: SONARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: recyclarr-secrets
+                      key: sonarr-api-key
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              volumeMounts:
+                # Recyclarr writes its state and a clone of the TRaSH
+                # Guides here. A fresh clone each run is fine.
+                - name: data
+                  mountPath: /config
+                - name: config
+                  mountPath: /config/recyclarr.yml
+                  subPath: recyclarr.yml
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              emptyDir: {}
+            - name: config
+              configMap:
+                name: recyclarr-config
+            - name: tmp
+              emptyDir: {}
