@@ -80,8 +80,8 @@ kept writing that field. The app stayed OutOfSync after the merge.
   on the five CRDs: `conversion` set to `{strategy: None}`, and the `v1beta1`
   entry removed where present. This was safe because every CRD's
   `status.storedVersions` was `["v1beta2"]` only, and `v1beta1` was not served.
-  Backups of the five CRDs as they were before were saved to the session's
-  temporary scratchpad (`crd-backup/`). After the patch, all Longhorn objects
+  Backups of the five CRDs as they were before are in
+  `~/longhorn-crd-backup-2026-12-12/` on the workstation. After the patch, all Longhorn objects
   read back normally (17 attached and 7 detached volumes, as before).
 - **Then:** those two CRDs still had `helm.sh/chart: longhorn-1.9.2` labels,
   because the 1.10.5 apply had never succeeded. ArgoCD does not auto-retry a
