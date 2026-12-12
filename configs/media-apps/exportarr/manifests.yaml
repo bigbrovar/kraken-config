@@ -1,0 +1,216 @@
+---
+# Exportarr: turns the health checks of Radarr, Sonarr and Lidarr into
+# Prometheus metrics, so Alertmanager can tell us on Telegram when one of
+# them is broken. See docs/ai-notes/2026-12-12-arr-health-alerts.md.
+#
+# Why: from 2026-12-07 to 2026-12-12 Radarr could not reach the seedbox's
+# qBittorrent. Its own health page said so, but nobody looks at that, and
+# no movie downloaded for five days.
+#
+# One pod, one exporter container per app. Each reads only its app's API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exportarr
+  namespace: media
+  labels:
+    app: exportarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exportarr
+  template:
+    metadata:
+      labels:
+        app: exportarr
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: radarr
+          image: ghcr.io/onedr0p/exportarr:v2.3.0
+          args: ["radarr"]
+          env:
+            - name: PORT
+              value: "9708"
+            - name: URL
+              value: "http://radarr.media.svc.cluster.local:7878"
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: exportarr-secrets
+                  key: radarr-api-key
+          ports:
+            - name: radarr-metrics
+              containerPort: 9708
+          securityContext: &sc
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources: &res
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: radarr-metrics
+            periodSeconds: 30
+        - name: sonarr
+          image: ghcr.io/onedr0p/exportarr:v2.3.0
+          args: ["sonarr"]
+          env:
+            - name: PORT
+              value: "9707"
+            - name: URL
+              value: "http://sonarr.media.svc.cluster.local:8989"
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: exportarr-secrets
+                  key: sonarr-api-key
+          ports:
+            - name: sonarr-metrics
+              containerPort: 9707
+          securityContext: *sc
+          resources: *res
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: sonarr-metrics
+            periodSeconds: 30
+        - name: lidarr
+          image: ghcr.io/onedr0p/exportarr:v2.3.0
+          args: ["lidarr"]
+          env:
+            - name: PORT
+              value: "9709"
+            - name: URL
+              value: "http://lidarr.media.svc.cluster.local:8686"
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: exportarr-secrets
+                  key: lidarr-api-key
+          ports:
+            - name: lidarr-metrics
+              containerPort: 9709
+          securityContext: *sc
+          resources: *res
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: lidarr-metrics
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exportarr
+  namespace: media
+  labels:
+    app: exportarr
+spec:
+  type: ClusterIP
+  selector:
+    app: exportarr
+  ports:
+    - name: radarr-metrics
+      port: 9708
+      targetPort: radarr-metrics
+    - name: sonarr-metrics
+      port: 9707
+      targetPort: sonarr-metrics
+    - name: lidarr-metrics
+      port: 9709
+      targetPort: lidarr-metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: exportarr
+  namespace: media
+spec:
+  namespaceSelector:
+    matchNames:
+      - media
+  selector:
+    matchLabels:
+      app: exportarr
+  endpoints:
+    # Every two minutes is plenty for health checks, and keeps the load on
+    # the apps' APIs low.
+    - port: radarr-metrics
+      interval: 2m
+      scrapeTimeout: 60s
+    - port: sonarr-metrics
+      interval: 2m
+      scrapeTimeout: 60s
+    - port: lidarr-metrics
+      interval: 2m
+      scrapeTimeout: 60s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: arr-health-alerts
+  namespace: media
+spec:
+  groups:
+    - name: arr-health
+      rules:
+        # Any error on an app's System > Status page, for example "Unable to
+        # communicate with qBittorrent" or "No indexers available".
+        # The app name comes from the metric name.
+        - alert: ArrHealthError
+          expr: |
+            label_replace(
+              {__name__=~"(radarr|sonarr|lidarr)_system_health_issues", type="error"},
+              "app", "$1", "__name__", "(radarr|sonarr|lidarr)_.*"
+            ) == 1
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.app }}: {{ $labels.source }}"
+            description: "{{ $labels.message }}"
+
+        # An indexer has been failing for over six hours (the apps' own
+        # long-term check). With only one indexer left, most searches find
+        # nothing, so this is worth knowing even though it is a warning.
+        - alert: ArrIndexerFailing
+          expr: |
+            label_replace(
+              {__name__=~"(radarr|sonarr|lidarr)_system_health_issues", source="IndexerLongTermStatusCheck"},
+              "app", "$1", "__name__", "(radarr|sonarr|lidarr)_.*"
+            ) == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.app }}: indexer failing"
+            description: "{{ $labels.message }}"
+
+        # The exporter cannot reach the app at all, or the exporter is down.
+        - alert: ArrUnreachable
+          expr: |
+            label_replace(
+              {__name__=~"(radarr|sonarr|lidarr)_system_status"},
+              "app", "$1", "__name__", "(radarr|sonarr|lidarr)_.*"
+            ) == 0
+            or
+            up{job="exportarr", namespace="media"} == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ or $labels.app $labels.endpoint }} is not reachable"
+            description: "Prometheus has had no answer for 15 minutes."
