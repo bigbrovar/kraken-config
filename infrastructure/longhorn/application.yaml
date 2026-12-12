@@ -52,20 +52,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
-      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff:
         duration: 10s
         factor: 2
         maxDuration: 5m
-  ignoreDifferences:
-    # Longhorn's conversion webhook writes .spec.conversion into its own
-    # CRDs after install, and the chart does not carry it, so ArgoCD saw
-    # drift. This used to be one rule per CRD; backingimages and
-    # backuptargets were missing and kept the app OutOfSync (2026-12-12).
-    # One rule now covers every CRD this app installs, all Longhorn's.
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-      jqPathExpressions:
-        - '.spec.conversion'
