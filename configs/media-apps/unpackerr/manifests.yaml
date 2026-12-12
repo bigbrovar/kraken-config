@@ -1,0 +1,220 @@
+---
+# Unpackerr: extracts RAR releases so Sonarr, Radarr and Lidarr can import them.
+#
+# How it fits:
+# - The seedbox sync on dune copies finished torrents into
+#   /mnt/Dune/Media/downloads. The apps see that as /media/downloads
+#   (remote path mapping /home/twalker9/downloads/qbittorrent/ -> /media/downloads/).
+# - Unpackerr asks each app's API for queue items that are finished but
+#   not imported, and extracts any archives in them. It extracts into a
+#   temporary folder and moves the files back when done, so an app never
+#   imports a half written file.
+# - Without it, RAR releases sit in downloads with nothing to import.
+#   See docs/ai-notes/2026-12-12-unpackerr.md.
+#
+# Runs as uid 911 on purpose: that is the uid Sonarr, Radarr and Lidarr
+# really run as (the linuxserver images cannot apply PUID=1000 with a
+# read-only root file system). ZFS on dune only lets a file's owner
+# hardlink it, so extracted files must belong to 911 for the apps to
+# hardlink them. If the apps ever change uid, change runAsUser here too,
+# and the chown in dune's seedbox sync job.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: unpackerr-config
+  namespace: media
+  labels:
+    app: unpackerr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      # Logs and the history file that lets an interrupted extraction resume.
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unpackerr
+  namespace: media
+  labels:
+    app: unpackerr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: unpackerr
+  template:
+    metadata:
+      labels:
+        app: unpackerr
+    spec:
+      # Extraction is heavy NFS reading and writing. Keep it off the Pis.
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 911
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: unpackerr
+          # v1.1.0 (2026-11-30) was under two weeks old when this was written.
+          image: ghcr.io/unpackerr/unpackerr:v1.0.1
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: TZ
+              value: "Africa/Lagos"
+            # A log file on the config volume also keeps unpackerr.history.jsonl
+            # beside it, so a restart can resume an extraction.
+            - name: UN_LOG_FILE
+              value: "/config/unpackerr.log"
+            - name: UN_INTERVAL
+              value: "2m"
+            - name: UN_START_DELAY
+              value: "1m"
+
+            # Web UI on unpackerr.homelab.org.ng. Login is admin:<password>,
+            # kept in the unpackerr-secrets sealed secret.
+            - name: UN_WEBSERVER_LISTEN_ADDR
+              value: "0.0.0.0:5656"
+            - name: UN_WEBSERVER_LOG_FILE
+              value: "/config/http.log"
+            - name: UN_WEBSERVER_UPSTREAMS_0
+              value: "10.42.0.0/16"
+            - name: UN_WEBSERVER_UI_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr-secrets
+                  key: ui-password
+
+            # Sonarr
+            - name: UN_SONARR_0_URL
+              value: "http://sonarr.media.svc.cluster.local:8989"
+            - name: UN_SONARR_0_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr-secrets
+                  key: sonarr-api-key
+            - name: UN_SONARR_0_PATHS_0
+              value: "/media/downloads"
+            # Torrents: never delete the original download folder.
+            - name: UN_SONARR_0_DELETE_ORIG
+              value: "false"
+
+            # Radarr
+            - name: UN_RADARR_0_URL
+              value: "http://radarr.media.svc.cluster.local:7878"
+            - name: UN_RADARR_0_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr-secrets
+                  key: radarr-api-key
+            - name: UN_RADARR_0_PATHS_0
+              value: "/media/downloads"
+            - name: UN_RADARR_0_DELETE_ORIG
+              value: "false"
+
+            # Lidarr
+            - name: UN_LIDARR_0_URL
+              value: "http://lidarr.media.svc.cluster.local:8686"
+            - name: UN_LIDARR_0_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr-secrets
+                  key: lidarr-api-key
+            - name: UN_LIDARR_0_PATHS_0
+              value: "/media/downloads"
+            - name: UN_LIDARR_0_DELETE_ORIG
+              value: "false"
+          ports:
+            - containerPort: 5656
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            # Same NFS share as the apps, at the same path, so the paths
+            # their APIs report are valid here too.
+            - name: media
+              mountPath: /media
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 6
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: unpackerr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-root-pvc
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unpackerr
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: unpackerr
+  ports:
+    - name: http
+      port: 5656
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: unpackerr
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - unpackerr.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: unpackerr.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: unpackerr
+                port:
+                  name: http
