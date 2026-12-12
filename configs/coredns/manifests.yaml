@@ -1,0 +1,43 @@
+---
+# CoreDNS itself is a k3s add-on: k3s writes and owns the Deployment from
+# /var/lib/rancher/k3s/server/manifests/coredns.yaml. These two objects sit
+# beside it without touching it.
+#
+# Why: k3s runs a single CoreDNS replica. When the node hosting it is busy or
+# rebooting, every DNS lookup in the cluster fails (seen as EAI_AGAIN in
+# jellyseerr before it was restarted, 2026-12-11).
+#
+# The k3s manifest does not set spec.replicas, so k3s leaves the count alone
+# when it re-applies the add-on, and this HPA can own it. The add-on already
+# spreads pods by hostname (DoNotSchedule), so two replicas land on two nodes.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: coredns
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+# Keeps one CoreDNS pod up while a node is drained for maintenance.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      k8s-app: kube-dns
