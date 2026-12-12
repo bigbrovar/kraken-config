@@ -64,17 +64,48 @@ in 48h, `influx ping` OK, 9.9G of 20G used. The problems were around it.
 
 ### 3. Longhorn: clear the permanent OutOfSync
 
-- **File:** `infrastructure/longhorn/application.yaml`
-- **Cause:** Longhorn's conversion webhook writes `.spec.conversion` into its
-  CRDs after install. The app ignored that field on seven CRDs by name, but
-  `backingimages` and `backuptargets` were not on the list. Those two were the
-  only OutOfSync resources, and their live `conversion` block matches the
-  CRDs that were ignored.
-- **Fix:** one `ignoreDifferences` rule for `.spec.conversion` on every CRD in
-  the app, replacing the eight rules (the old caBundle rule is covered by it).
-- **Not yet confirmed:** there is no argocd CLI here to view the diff itself.
-  The cause is inferred from the matching fields. Check that `longhorn` shows
-  Synced after the merge.
+**My first fix was wrong, and this section has been corrected.** PR #234 widened an
+`ignoreDifferences` rule for `.spec.conversion`, on the theory that a webhook
+kept writing that field. The app stayed OutOfSync after the merge.
+
+- **Real cause:** CRD state left over from before Longhorn 1.10. The 1.10.5
+  chart has no conversion webhook and serves only `v1beta2`. The upgrade
+  (2026-11-28) removed the `longhorn-conversion-webhook` service, but five live
+  CRDs (`backingimages`, `backuptargets`, `engineimages`, `nodes`, `volumes`)
+  still had `conversion.strategy: Webhook` pointing at it. `backingimages` and
+  `backuptargets` also still listed `v1beta1`. ArgoCD's apply of those two was
+  rejected 5 times (`spec.conversion.strategy: Required value`), and it then
+  stopped retrying.
+- **Fix, part 1 (cluster, one time, done with your approval):** `kubectl patch`
+  on the five CRDs: `conversion` set to `{strategy: None}`, and the `v1beta1`
+  entry removed where present. This was safe because every CRD's
+  `status.storedVersions` was `["v1beta2"]` only, and `v1beta1` was not served.
+  Backups of the five CRDs as they were before are in
+  `~/longhorn-crd-backup-2026-12-12/` on the workstation. After the patch, all Longhorn objects
+  read back normally (17 attached and 7 detached volumes, as before).
+- **Then:** those two CRDs still had `helm.sh/chart: longhorn-1.9.2` labels,
+  because the 1.10.5 apply had never succeeded. ArgoCD does not auto-retry a
+  revision that already failed, so I triggered one ArgoCD sync of the app as
+  defined in git. It succeeded: `longhorn` is Synced and Healthy, and both
+  CRDs are at 1.10.5.
+- **Fix, part 2 (this repo):** removed `ignoreDifferences` (and
+  `RespectIgnoreDifferences`) from the Longhorn app. The live CRDs now match the
+  chart, so the rule would only hide real drift.
+- **Why it couldn't be done in git:** a server-side apply from ArgoCD cannot
+  remove fields that were set before, and the API rejects the half-removed
+  state. The cleanup had to be a one-time patch.
+
+## Follow-ups after merging #234
+
+- **Reloader didn't restart Telegraf on the first rollout.** The ConfigMap
+  change and the Reloader annotation arrived in the same sync, so the
+  Deployment wasn't on Reloader's watch list yet when the ConfigMap changed. I
+  ran `kubectl rollout restart deploy/telegraf` once. Later config changes
+  will restart it automatically.
+- **Confirmed live:** the CoreDNS HPA is at 2 replicas, on krakenarm01 and
+  krakenarm03, with the PDB allowing 1 disruption. Telegraf started with the
+  Starlark processor, received the retained text topics on connect, and logged
+  no errors; InfluxDB logged no write errors.
 
 ## Found but left alone (need a human decision)
 
