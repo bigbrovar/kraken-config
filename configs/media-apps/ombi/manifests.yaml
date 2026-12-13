@@ -1,0 +1,137 @@
+---
+# Ombi: request portal for music. Seerr (jellyseerr) handles films and series
+# but has no music support, so music requests go through Ombi to Lidarr.
+# See docs/ai-notes/2026-12-13-ombi.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ombi-config
+  namespace: media
+  labels:
+    app: ombi
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      # SQLite databases and settings.
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ombi
+  namespace: media
+  labels:
+    app: ombi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ombi
+  template:
+    metadata:
+      labels:
+        app: ombi
+    spec:
+      containers:
+        - name: ombi
+          # v4.53.10 is the current stable Ombi release. The -ls278 build
+          # (2026-11-22) is the newest linuxserver build older than two weeks.
+          image: lscr.io/linuxserver/ombi:v4.53.10-ls278
+          securityContext:
+            # Left writable on purpose: linuxserver images apply PUID/PGID by
+            # editing /etc/passwd at start. With a read-only root they stay on
+            # uid 911, which is what happened to Sonarr, Radarr and Lidarr.
+            readOnlyRootFilesystem: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - SETGID
+                - SETUID
+                - DAC_OVERRIDE
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "Africa/Lagos"
+          ports:
+            - containerPort: 3579
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: ombi-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ombi
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: ombi
+  ports:
+    - name: http
+      port: 3579
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ombi
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - ombi.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: ombi.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ombi
+                port:
+                  name: http
