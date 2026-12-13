@@ -50,3 +50,23 @@ should show 1/1 Running with restarts staying at 0, and heimdall's
 
 Why the scan got heavier now than in the previous 22 days. dune was writing
 about 77 MB/s at the time, which may slow the NFS-backed `/media`.
+
+## Follow-up the same evening: the first change was not enough
+
+After #241 the new pod still restarted four times in ten minutes. Two
+things the first diagnosis missed:
+
+- lidarr answers `/ping` within a minute of starting, before the library
+  scan begins. The startup probe therefore passed at once and stopped
+  watching, and the liveness probe (10 s timeout, 6 misses, about a minute)
+  killed it during the scan as before.
+- The replacement pod was scheduled on krakenarm01, a Raspberry Pi 4. No
+  media app has any node placement, so lidarr can land on a Pi after any
+  restart, where the scan is much slower.
+
+Second change (`fix/lidarr-liveness-scan`):
+
+- Liveness: every 30 s, 15 s timeout, 20 misses, so 10 minutes of silence
+  before a restart. Readiness is unchanged and still takes lidarr out of
+  the Service while it is busy.
+- A preferred (not required) node affinity for `kubernetes.io/arch: amd64`.
