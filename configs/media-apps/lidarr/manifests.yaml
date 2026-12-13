@@ -31,6 +31,17 @@ spec:
       labels:
         app: lidarr
     spec:
+      # Prefer the x86 nodes: the library scan is much slower on a Pi 4.
+      # Preferred, not required, so it still runs if no x86 node can take it.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: [amd64]
       # POD-LEVEL SECURITY (Copy to others)
       securityContext:
       #  runAsUser: 1000        # <--- ADD: Force non-root user
@@ -90,13 +101,18 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 60
+          # lidarr answers /ping as soon as it starts, then goes quiet for
+          # minutes while it scans the library, so the startup probe alone
+          # does not cover the scan. Liveness only restarts it after 10
+          # minutes of silence; readiness still takes it out of the Service
+          # while it is busy.
           livenessProbe:
             httpGet:
               path: /ping
               port: http
-            periodSeconds: 10
-            timeoutSeconds: 10
-            failureThreshold: 6
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 20
           readinessProbe:
             httpGet:
               path: /ping
