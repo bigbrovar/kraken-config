@@ -101,18 +101,18 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 60
-          # lidarr answers /ping as soon as it starts, then goes quiet for
-          # minutes while it scans the library, so the startup probe alone
-          # does not cover the scan. Liveness only restarts it after 10
-          # minutes of silence; readiness still takes it out of the Service
-          # while it is busy.
+          # lidarr answers /ping as soon as it starts, then stops answering
+          # for the whole library scan: about 22,700 files read at roughly 20
+          # a second, 20 to 30 minutes (measured 2026-12-13). Liveness only
+          # restarts it after an hour of silence, so one scan can finish;
+          # readiness still takes it out of the Service while it is busy.
           livenessProbe:
             httpGet:
               path: /ping
               port: http
-            periodSeconds: 30
-            timeoutSeconds: 15
-            failureThreshold: 20
+            periodSeconds: 60
+            timeoutSeconds: 30
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /ping
