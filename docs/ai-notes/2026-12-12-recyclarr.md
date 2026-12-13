@@ -95,3 +95,28 @@ Seerr's settings live in its own volume. The two "4K" servers ("Radarr 4k",
 "Sonarr 4K"), which pointed at the same Radarr and Sonarr as the normal
 servers, were removed through Seerr's API. For 4K, request with the
 Ultra-HD profile using Seerr's advanced request options.
+
+## Changed on 2026-12-13: lenient audio for TV and classic films
+
+On the owner's request, stereo is now allowed as a fallback where it makes
+sense, while multichannel stays strongly preferred:
+
+| Profile | Audio rule |
+|---|---|
+| Radarr HD-1080p, Ultra-HD (modern films) | Unchanged: strict, 5.1 minimum, stereo -10000 |
+| Radarr **HD-1080p Classic** (new, created by Recyclarr) | Lenient |
+| Sonarr HD-1080p, Ultra-HD (all TV) | Lenient |
+
+Lenient means: 5.1 +200, 6.1 +225, 7.1 +250, stereo and mono 0, minimum
+format score 0, codec scores as before. A DD+ stereo release (150) loses to
+AAC 5.1 (200), so multichannel wins whenever it exists, and upgrades replace
+a stereo file once a multichannel release appears. Upgrade targets: Sonarr
+HD-1080p 600 (DD+ Atmos 5.1), Ultra-HD 800, Radarr Classic 500.
+
+Radarr cannot choose a profile by release year. Films released before 1990
+were moved to HD-1080p Classic once, by hand, after this change. New
+requests for old films need the profile picked in Seerr's request options.
+
+Checked with `recyclarr sync --preview` against the live apps: Radarr
+HD-1080p and Ultra-HD unchanged, Classic created, Sonarr profiles changed as
+described.
