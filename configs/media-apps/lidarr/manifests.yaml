@@ -76,23 +76,33 @@ spec:
               cpu: 200m
               memory: 512Mi
             limits:
-              cpu: 1000m
+              # 1 core was not enough: the library scan at start pinned it,
+              # /ping stopped answering, and the liveness probe killed the
+              # pod in a loop (2026-12-13, see docs/ai-notes).
+              cpu: 2000m
               memory: 1Gi
+          # The first library scan after a start can take minutes. Liveness
+          # and readiness only begin once this has passed once (up to 10 min).
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /ping
               port: http
-            initialDelaySeconds: 60
             periodSeconds: 10
-            timeoutSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 6
           readinessProbe:
             httpGet:
               path: /ping
               port: http
-            initialDelaySeconds: 30
             periodSeconds: 10
-            timeoutSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 6
       volumes:
         - name: config
