@@ -70,3 +70,25 @@ Second change (`fix/lidarr-liveness-scan`):
   before a restart. Readiness is unchanged and still takes lidarr out of
   the Service while it is busy.
 - A preferred (not required) node affinity for `kubernetes.io/arch: amd64`.
+
+## Second follow-up: the scan takes longer than 10 minutes
+
+With #242 the pod ran on krakenlh01 (x86) and was not killed early, but
+the web interface did not load. Inside the pod `/ping` did not answer in
+20 s, and lidarr used 100% of one core (the limit is two): a single busy
+thread, not throttling.
+
+lidarr's own log shows why: each start runs a full scan of `/media/Music`
+(22,704 audio files found; the last complete one on 2026-12-12 read
+26,161 files at about 20 a second, 20 to 30 minutes), and it does not
+answer HTTP while it does. Ten minutes of liveness tolerance still
+restarted it before the scan ended, and every restart begins the scan
+again.
+
+Third change (`fix/lidarr-liveness-hour`): liveness every 60 s, 30 s
+timeout, 60 misses, so an hour of silence before a restart. One scan can
+then finish, after which the interface works until the next scan.
+
+Not changed, and worth the owner's look: many unorganised folders landed
+in `/media/Music` in the three days before (full discographies, chart
+dumps). Fewer stray files there means shorter scans.
