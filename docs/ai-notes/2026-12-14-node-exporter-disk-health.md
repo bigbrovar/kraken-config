@@ -25,17 +25,44 @@ krakenarm01 to 03) had NVMe temperatures from hwmon and nothing else.
 - `extraArgs` replaces the chart's default list, so its two defaults
   (filesystem mount points and types to skip) are repeated as they are in
   79.4.0. Check them again when the chart is upgraded.
-- A `nodename` label from `__meta_kubernetes_pod_node_name` on every
-  node-exporter series (the chart's own commented example). It adds a label
-  and changes nothing else; `instance` stays `IP:9100`, so existing
-  dashboards and recording rules keep working. Series get a new identity
-  once, so graphs show a join at the time of the sync.
+- A `nodename` relabeling was added in #251 and removed again the same
+  day: it never reached the cluster. This Application has
+  `ignoreDifferences` on every ServiceMonitor's
+  `/spec/endpoints/0/relabelings` with `RespectIgnoreDifferences=true`
+  (there since the stack was added), so ArgoCD skips relabelings and the
+  node-exporter ServiceMonitor stayed at generation 1. heimdall reads each
+  node's name from `node_uname_info` instead (node_exporter's own series,
+  `nodename` next to `instance`). Lesson: to change a ServiceMonitor's
+  relabelings here, that ignore entry has to change first.
+- The VM nodes (kraken-master-1 and 2) have no drives; kraken-k3s-ansible
+  #26 gives them the empty folder. Until then node-exporter could not read
+  it there and `NodeTextFileCollectorScrapeError` fired for both.
+
+## Found in the audit the same day
+
+- Debian 12's `prometheus-node-exporter-collectors` depends on
+  `prometheus-node-exporter`, so apt installed Debian's node_exporter on
+  the seven physical nodes. It failed to start, because this chart's
+  node-exporter pod holds port 9100 on the host network, but it was
+  enabled: after a reboot it could take the port first and the pod would
+  crash-loop. kraken-k3s-ansible #26 with infra-ansible #76 stops and
+  masks it. If a node-exporter pod ever crash-loops on "address already in
+  use", check `systemctl status prometheus-node-exporter` on that node.
+- Debian's SMART timer needs a `/dev/sd*`; krakenhp00 has only an NVMe, so
+  a drop-in adds `/dev/nvme*`.
+- smartctl also reports Longhorn's iSCSI volumes (`type="scsi"`). They are
+  left out on heimdall. Longhorn was checked after the first runs: all
+  attached volumes healthy, no kernel errors.
+- The textfile folder also carries `nvme.prom`. The apt, ipmitool and
+  mellanox collectors are turned off.
 
 ## Who uses it
 
 heimdall federates `smartmon_device_smart_healthy`,
 `smartmon_temperature_celsius_raw_value`, `smartmon_smartctl_run`,
-`smartmon_device_info` and NVMe `node_hwmon_temp_celsius` and alerts on
+`smartmon_device_info`, NVMe `node_hwmon_temp_celsius` and
+`node_uname_info` (type `scsi`, Longhorn's iSCSI volumes, left out) and
+alerts on
 them (infra-ansible `monitoring/rules/heimdall.yml`: HostDiskHot,
 HostNvmeHot, HostDiskSmartFailing, HostDiskSmartStale). The cluster's own
 Alertmanager gets no new rules, so nothing alerts twice.
@@ -43,7 +70,7 @@ Alertmanager gets no new rules, so nothing alerts twice.
 ## Check after sync
 
     curl -s -G https://prometheus.homelab.org.ng/api/v1/query \
-      --data-urlencode 'query=count by (nodename) (smartmon_device_smart_healthy)'
+      --data-urlencode 'query=count by (instance) (smartmon_device_smart_healthy{type!="scsi"})'
 
 Only heimdall can reach that address (ipAllowList `heimdall-only`).
 A node whose USB bridge does not pass SMART through has no
