@@ -95,3 +95,52 @@ where the share is not at `/media`.
   tunnel route (checked: public lookup empty, Cloudflare answers 530), so it
   is reachable from the LAN only. If it is ever published, put an auth
   middleware in front first.
+
+## Changed on 2026-12-14 (third pass): the page redrawn as a route
+
+Written by Claude, on request. Only `index.html` changed; `app.py` and the
+manifests are untouched.
+
+- **Layout.** One line runs down the page with the stages as stops, in the
+  order a download travels: Seedbox (downloading, then finished and waiting
+  for the copy job), On the way to dune (copying), dune (waiting for
+  import, or stuck), Library (arrived in the last 48 hours, as posters).
+  The same layout serves desktop and phone. On desktop a side column holds
+  space on dune, failures and the folders no app imported.
+- **Headline.** One sentence says where things stand: how much is left to
+  copy, the time left at the measured speed, how many are copying and
+  waiting. It counts down between refreshes at that speed.
+- **Space on dune** also shows what is left to copy as a hatched piece of
+  the bar, and warns if it will not fit.
+- **Rows.** Episodes of a series in one stage share a row. Tap a row for
+  the release names, indexer and the app's messages. Tap a poster in the
+  Library for quality and target folder.
+- **Motion, each with a meaning.** The dashes on the copy leg move only
+  while the copy job runs, faster at higher speed, and stop when the data
+  is stale. Bars ease to new values. A row that changes place or stage
+  slides there. A new arrival drops onto the shelf with a green ring.
+  `prefers-reduced-motion` turns all of it off.
+- **Refresh.** Every 15 seconds the page updates the existing elements
+  rather than redrawing, so scroll position, opened rows and loaded
+  posters stay as they are. It does not poll in a background tab, and
+  says so in red when the data is older than two minutes or the tracker
+  cannot be reached.
+- **Untrusted strings.** All API text goes in with `textContent`; there is
+  no `innerHTML`. Poster URLs must be https (or this server) and are set
+  as `img.src`. A Content-Security-Policy meta tag allows only inline
+  code, the page's own API and https images. TMDB posters are requested
+  at w154 and w342 instead of the original size.
+- **Fonts.** System fonts only: a condensed stack (Bahnschrift, DIN
+  Alternate, Roboto Condensed, Nimbus Sans Narrow) for headings and
+  figures, the system UI font for text.
+- **Not shown.** Queue items the server marks `imported` are left out, as
+  before; the Library shelf comes from the import history.
+
+Tested in headless Chrome at 1280 and 390 px, light and dark, against
+generated data in the shape `app.py` returns (the sample file named in the
+task was not reachable from the session): busy, a later refresh with rows
+changing stage, idle, no data, and hostile strings in every field plus the
+pre-#246 shape without `poster`, `group`, `season` and `have`. No script
+ran from the hostile data and there was no sideways scroll on the phone.
+Not run: `kubectl kustomize ... | kubectl apply --dry-run=server`, since
+only `index.html` changed and the session has no cluster access.
