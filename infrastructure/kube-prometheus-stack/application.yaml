@@ -108,8 +108,11 @@ spec:
                     labels: {instance: centauri}
                   - targets: ['172.42.0.4:9100']
                     labels: {instance: odroid-hc2}
-                  - targets: ['172.42.0.27:9100']
-                    labels: {instance: pve2}
+                  # pve2 paused 2026-12-14: its disk went read-only and a
+                  # replacement part is on order. Put these two lines back
+                  # once it is repaired. See docs/ai-notes/2026-12-14-pve2-paused.md.
+                  # - targets: ['172.42.0.27:9100']
+                  #   labels: {instance: pve2}
 
         # ============================================
         # GRAFANA
