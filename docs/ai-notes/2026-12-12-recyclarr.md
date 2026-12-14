@@ -120,3 +120,30 @@ requests for old films need the profile picked in Seerr's request options.
 Checked with `recyclarr sync --preview` against the live apps: Radarr
 HD-1080p and Ultra-HD unchanged, Classic created, Sonarr profiles changed as
 described.
+
+## Changed on 2026-12-14: smaller normal films, Blockbuster profile
+
+Why: almost every film came in as a 20 to 45 GB Remux, classics included.
+Three causes: Remux-1080p was allowed and on top in HD-1080p, lossless audio
+(TrueHD, DTS-HD MA, which nearly only ship with Remuxes) scored far above
+DD+, and Bluray-1080p had no size limit. The owner wants about 5 GB for a
+normal 1080p film and big files only for blockbusters picked by hand.
+
+| Radarr profile | Qualities | Audio |
+|---|---|---|
+| HD-1080p (default) | Bluray-1080p, WEB 1080p (no Remux) | compact: DD+ Atmos 400, DD+ 300, TrueHD Atmos / DTS:X 300, lossless 150-200, DTS 200, DD 150; 5.1 required |
+| HD-1080p Classic | same | compact, stereo allowed |
+| Blockbuster (new) | Remux-1080p, Bluray-1080p, WEB 1080p | full table as before (lossless on top); 5.1 required |
+| Ultra-HD | unchanged | unchanged |
+
+Size cap, set in Radarr directly (Settings > Quality; Recyclarr does not
+manage quality definitions here): Bluray-1080p, WEBDL-1080p and WEBRip-1080p
+max 40 MB per minute (about 4.8 GB for two hours), preferred 28. Remux and
+2160p qualities have no cap, so Blockbuster and Ultra-HD can still take
+large files.
+
+Before this went live, the 54 films with a Remux or a file over 20 GB were
+moved to Blockbuster, so Radarr does not start replacing them. Moving a film
+back to HD-1080p or Classic lets Radarr replace it with a capped encode.
+Seerr's Radarr server uses HD-1080p by default; other profiles can be picked
+when requesting.

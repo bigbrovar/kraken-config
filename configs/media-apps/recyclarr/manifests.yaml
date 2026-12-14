@@ -18,6 +18,16 @@ data:
     # Recyclarr: keeps quality profiles and custom formats in Radarr and Sonarr
     # in step with this file. Formats come from the TRaSH Guides.
     #
+    # Radarr profiles (2026-12-14):
+    # - HD-1080p (default, normal films): encodes only, no Remux. Size is capped
+    #   in Radarr's quality definitions (Settings > Quality, 1080p max 40 MB per
+    #   minute, about 4.8 GB for two hours); Recyclarr does not manage sizes.
+    #   Compact audio scoring: DD+ Atmos and DD+ 5.1 on top, no bonus for lossless.
+    # - HD-1080p Classic: same, but stereo and mono allowed (old films).
+    # - Blockbuster: Remux allowed and lossless audio preferred. Only for films
+    #   picked by hand (in Radarr or when requesting in Seerr).
+    # - Ultra-HD: 4K, unchanged.
+    #
     # Two audio styles:
     # - Strict (modern films: Radarr HD-1080p and Ultra-HD). Stereo and mono are
     #   rejected; 5.1 or better is the minimum. TrueHD Atmos and DTS:X score
@@ -30,6 +40,8 @@ data:
     # Classic films: Radarr cannot pick a profile by release year, so films are
     # put on "HD-1080p Classic" by hand (or in Seerr's request options). Films
     # released before 1990 were moved there on 2026-12-13.
+    # Films with a Remux or 20 GB+ file were moved to Blockbuster on 2026-12-14 so
+    # nothing is replaced until they are moved back by hand.
     #
     # Upgrades are on in every managed profile. Junk is always rejected: BR-DISK,
     # LQ groups, 3D, upscaled releases. Profiles not listed here are left alone.
@@ -43,24 +55,23 @@ data:
         delete_old_custom_formats: true
 
         quality_profiles:
-          # Modern films. Remux stays on top as before, so Remux files are not 'upgraded' down to an encode.
+          # Normal films (default). Encodes only, size capped in Radarr's quality definitions. 5.1 or better required.
           - name: HD-1080p
             reset_unmatched_scores:
               enabled: true
             upgrade:
               allowed: true
               until_quality: Bluray-1080p
-              until_score: 500
+              until_score: 450
             min_format_score: 30
             quality_sort: top
             qualities:
-              - name: Remux-1080p
               - name: Bluray-1080p
               - name: WEB 1080p
                 qualities:
                   - WEBDL-1080p
                   - WEBRip-1080p
-          # Modern films in 4K. HDR preferred, SDR and DV without HDR fallback rejected.
+          # Films in 4K. HDR preferred, SDR and DV without HDR fallback rejected.
           - name: Ultra-HD
             reset_unmatched_scores:
               enabled: true
@@ -77,15 +88,31 @@ data:
                 qualities:
                   - WEBDL-2160p
                   - WEBRip-2160p
-          # Classic films (before 1990). Stereo allowed, multichannel preferred. Created by Recyclarr.
+          # Classic films (before 1990). Encodes only, size capped. Stereo allowed, multichannel preferred.
           - name: HD-1080p Classic
             reset_unmatched_scores:
               enabled: true
             upgrade:
               allowed: true
               until_quality: Bluray-1080p
-              until_score: 500
+              until_score: 450
             min_format_score: 0
+            quality_sort: top
+            qualities:
+              - name: Bluray-1080p
+              - name: WEB 1080p
+                qualities:
+                  - WEBDL-1080p
+                  - WEBRip-1080p
+          # Big films picked by hand. Remux allowed and on top, lossless audio preferred.
+          - name: Blockbuster
+            reset_unmatched_scores:
+              enabled: true
+            upgrade:
+              allowed: true
+              until_quality: Remux-1080p
+              until_score: 600
+            min_format_score: 30
             quality_sort: top
             qualities:
               - name: Remux-1080p
@@ -100,28 +127,34 @@ data:
               - 496f355514737f7d83bf7aa4d24f8169  # TrueHD ATMOS
             assign_scores_to:
               - name: HD-1080p
-                score: 500
+                score: 300
               - name: Ultra-HD
                 score: 500
               - name: HD-1080p Classic
+                score: 300
+              - name: Blockbuster
                 score: 500
           - trash_ids:
               - 2f22d89048b01681dde8afe203bf2e95  # DTS X
             assign_scores_to:
               - name: HD-1080p
-                score: 500
+                score: 300
               - name: Ultra-HD
                 score: 500
               - name: HD-1080p Classic
+                score: 300
+              - name: Blockbuster
                 score: 500
           - trash_ids:
               - 417804f7f2c4308c1f4c5d380d4c4475  # ATMOS (undefined)
             assign_scores_to:
               - name: HD-1080p
-                score: 400
+                score: 350
               - name: Ultra-HD
                 score: 400
               - name: HD-1080p Classic
+                score: 350
+              - name: Blockbuster
                 score: 400
           - trash_ids:
               - 1af239278386be2919e1bcee0bde047e  # DD+ ATMOS
@@ -132,86 +165,106 @@ data:
                 score: 400
               - name: HD-1080p Classic
                 score: 400
+              - name: Blockbuster
+                score: 400
           - trash_ids:
               - 3cafb66171b47f226146a0770576870f  # TrueHD
             assign_scores_to:
               - name: HD-1080p
-                score: 300
+                score: 200
               - name: Ultra-HD
                 score: 300
               - name: HD-1080p Classic
+                score: 200
+              - name: Blockbuster
                 score: 300
           - trash_ids:
               - dcf3ec6938fa32445f590a4da84256cd  # DTS-HD MA
             assign_scores_to:
               - name: HD-1080p
-                score: 300
+                score: 200
               - name: Ultra-HD
                 score: 300
               - name: HD-1080p Classic
+                score: 200
+              - name: Blockbuster
                 score: 300
           - trash_ids:
               - a570d4a0e56a2874b64e5bfa55202a1b  # FLAC
             assign_scores_to:
               - name: HD-1080p
-                score: 250
+                score: 150
               - name: Ultra-HD
                 score: 250
               - name: HD-1080p Classic
+                score: 150
+              - name: Blockbuster
                 score: 250
           - trash_ids:
               - e7c2fcae07cbada050a0af3357491d7b  # PCM
             assign_scores_to:
               - name: HD-1080p
-                score: 250
+                score: 150
               - name: Ultra-HD
                 score: 250
               - name: HD-1080p Classic
+                score: 150
+              - name: Blockbuster
                 score: 250
           - trash_ids:
               - 8e109e50e0a0b83a5098b056e13bf6db  # DTS-HD HRA
             assign_scores_to:
               - name: HD-1080p
-                score: 200
+                score: 150
               - name: Ultra-HD
                 score: 200
               - name: HD-1080p Classic
+                score: 150
+              - name: Blockbuster
                 score: 200
           - trash_ids:
               - 185f1dd7264c4562b9022d963ac37424  # DD+
             assign_scores_to:
               - name: HD-1080p
-                score: 150
+                score: 300
               - name: Ultra-HD
                 score: 150
               - name: HD-1080p Classic
+                score: 300
+              - name: Blockbuster
                 score: 150
           - trash_ids:
               - f9f847ac70a0af62ea4a08280b859636  # DTS-ES
             assign_scores_to:
               - name: HD-1080p
-                score: 150
+                score: 200
               - name: Ultra-HD
                 score: 150
               - name: HD-1080p Classic
+                score: 200
+              - name: Blockbuster
                 score: 150
           - trash_ids:
               - 1c1a4c5e823891c75bc50380a6866f73  # DTS
             assign_scores_to:
               - name: HD-1080p
-                score: 120
+                score: 200
               - name: Ultra-HD
                 score: 120
               - name: HD-1080p Classic
+                score: 200
+              - name: Blockbuster
                 score: 120
           - trash_ids:
               - c2998bd0d90ed5621d8df281e839436e  # DD
             assign_scores_to:
               - name: HD-1080p
-                score: 100
+                score: 150
               - name: Ultra-HD
                 score: 100
               - name: HD-1080p Classic
+                score: 150
+              - name: Blockbuster
                 score: 100
           - trash_ids:
               - 240770601cc226190c367ef59aba7463  # AAC
@@ -222,6 +275,8 @@ data:
                 score: 0
               - name: HD-1080p Classic
                 score: 0
+              - name: Blockbuster
+                score: 0
           - trash_ids:
               - a061e2e700f81932daf888599f8a8273  # Opus
             assign_scores_to:
@@ -230,6 +285,8 @@ data:
               - name: Ultra-HD
                 score: 0
               - name: HD-1080p Classic
+                score: 0
+              - name: Blockbuster
                 score: 0
           - trash_ids:
               - 6ba9033150e7896bdc9ec4b44f2b230f  # MP3
@@ -240,6 +297,8 @@ data:
                 score: 0
               - name: HD-1080p Classic
                 score: 0
+              - name: Blockbuster
+                score: 0
           - trash_ids:
               - e77382bcfeba57cb83744c9c5449b401  # 7.1 Surround
             assign_scores_to:
@@ -249,6 +308,8 @@ data:
                 score: 50
               - name: HD-1080p Classic
                 score: 250
+              - name: Blockbuster
+                score: 50
           - trash_ids:
               - 6fd7b090c3f7317502ab3b63cc7f51e3  # 6.1 Surround
             assign_scores_to:
@@ -258,6 +319,8 @@ data:
                 score: 40
               - name: HD-1080p Classic
                 score: 225
+              - name: Blockbuster
+                score: 40
           - trash_ids:
               - 77ff61788dfe1097194fd8743d7b4524  # 5.1 Surround
             assign_scores_to:
@@ -267,6 +330,8 @@ data:
                 score: 30
               - name: HD-1080p Classic
                 score: 200
+              - name: Blockbuster
+                score: 30
           - trash_ids:
               - 89dac1be53d5268a7e10a19d3c896826  # 2.0 Stereo
             assign_scores_to:
@@ -276,6 +341,8 @@ data:
                 score: -10000
               - name: HD-1080p Classic
                 score: 0
+              - name: Blockbuster
+                score: -10000
           - trash_ids:
               - b124be9b146540f8e62f98fe32e49a2a  # 1.0 Mono
             assign_scores_to:
@@ -285,6 +352,8 @@ data:
                 score: -10000
               - name: HD-1080p Classic
                 score: 0
+              - name: Blockbuster
+                score: -10000
           - trash_ids:
               - 493b6d1dbec3c3364c59d7607f7e3405  # HDR (any HDR format)
             assign_scores_to:
@@ -309,6 +378,8 @@ data:
                 score: -10000
               - name: HD-1080p Classic
                 score: -10000
+              - name: Blockbuster
+                score: -10000
           - trash_ids:
               - 90a6f9a284dff5103f6346090e6280c8  # LQ
             assign_scores_to:
@@ -317,6 +388,8 @@ data:
               - name: Ultra-HD
                 score: -10000
               - name: HD-1080p Classic
+                score: -10000
+              - name: Blockbuster
                 score: -10000
           - trash_ids:
               - e204b80c87be9497a8a6eaff48f72905  # LQ (Release Title)
@@ -327,6 +400,8 @@ data:
                 score: -10000
               - name: HD-1080p Classic
                 score: -10000
+              - name: Blockbuster
+                score: -10000
           - trash_ids:
               - b8cd450cbfa689c0259a01d9e29ba3d6  # 3D
             assign_scores_to:
@@ -336,6 +411,8 @@ data:
                 score: -10000
               - name: HD-1080p Classic
                 score: -10000
+              - name: Blockbuster
+                score: -10000
           - trash_ids:
               - bfd8eb01832d646a0a89c4deb46f8564  # Upscaled
             assign_scores_to:
@@ -344,6 +421,8 @@ data:
               - name: Ultra-HD
                 score: -10000
               - name: HD-1080p Classic
+                score: -10000
+              - name: Blockbuster
                 score: -10000
 
     sonarr:
