@@ -66,3 +66,32 @@ of dune's downloads folder (same names and sizes): 44 items waiting to copy,
 and the untracked list showing torrents stopped on 2026-12-13 whose files
 had already reached dune. `APP_MEDIA_ROOT` exists only for such a test,
 where the share is not at `/media`.
+
+## Changed on 2026-12-14 (later): layout
+
+- Top: the copy batch as a whole (GB left, MB/s, time left, one bar) and
+  free space; under it the stages as a flow with counts.
+- Sections only when they have items: needs attention, copying (posters,
+  GB copied of total), on the seedbox, waiting for import, up next (first
+  10, episodes of one series grouped), recently imported as a poster grid
+  (one tile per title), failed, and the untracked list folded away.
+- Quality and audio tags (Remux-1080p, TrueHD Atmos, DTS-HD MA, 5.1) are
+  parsed from the release name in the browser.
+- Server: poster URLs from the apps' records (TMDB, TVDB, album covers; the
+  browser loads them from those sites), a group key per series or film, and
+  a smoothed copy speed.
+
+## Secrets and exposure
+
+- The API keys reach the pod only from `dltracker-secrets`, a SealedSecret.
+  The file in the repo is encrypted with the cluster controller's public
+  key; only the controller in kube-system can decrypt it. Checked on
+  2026-12-14: none of the three keys appears in the repo, its history or
+  the page's `/api/status` output.
+- The page sends the browser release names, sizes, paths under /media,
+  free space and poster URLs. No keys, no download client details beyond
+  the client's name.
+- `downloads.homelab.org.ng` has no public DNS record and no Cloudflare
+  tunnel route (checked: public lookup empty, Cloudflare answers 530), so it
+  is reachable from the LAN only. If it is ever published, put an auth
+  middleware in front first.

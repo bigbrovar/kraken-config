@@ -79,6 +79,25 @@ def scan(path):
     return {"exists": True, "done": done, "partial": part, "parts": nparts, "mtime": newest}
 
 
+def poster(app, rec):
+    """Poster URL (TMDB, TVDB or the music cover) from the record the app sent."""
+    obj = rec.get("movie") if app == "radarr" else rec.get("series") if app == "sonarr" else (
+        rec.get("album") or rec.get("artist"))
+    for img in (obj or {}).get("images") or []:
+        if img.get("coverType") in ("poster", "cover") and img.get("remoteUrl"):
+            return img["remoteUrl"]
+    return None
+
+
+def group_key(app, rec):
+    """Items of one series or film share a key, so the page can group episodes."""
+    if app == "sonarr":
+        return f"sonarr:{rec.get('seriesId')}"
+    if app == "radarr":
+        return f"radarr:{rec.get('movieId')}"
+    return f"lidarr:{rec.get('albumId')}"
+
+
 def label(app, rec):
     """Human title: the film, series or album the release belongs to."""
     if app == "radarr" and rec.get("movie"):
@@ -122,7 +141,8 @@ def collect():
                     "messages": [], "added": r.get("added"), "path": r.get("outputPath"),
                     "client": r.get("downloadClient"), "indexer": r.get("indexer"),
                     "quality": ((r.get("quality") or {}).get("quality") or {}).get("name"),
-                    "episodes": 0,
+                    "episodes": 0, "poster": poster(n, r), "group": group_key(n, r),
+                    "season": r.get("seasonNumber"),
                 }
             it["episodes"] += 1
             for m in r.get("statusMessages") or []:
@@ -148,7 +168,8 @@ def collect():
                 did = h.get("downloadId") or h.get("sourceTitle")
                 imp = imports.setdefault(did, {"app": n, "release": None, "what": label(n, h),
                                                "date": h.get("date"), "files": 0, "to": None,
-                                               "quality": ((h.get("quality") or {}).get("quality") or {}).get("name")})
+                                               "quality": ((h.get("quality") or {}).get("quality") or {}).get("name"),
+                                               "poster": poster(n, h)})
                 imp["files"] += 1
                 if dropped.startswith(DOWNLOADS + "/"):
                     top = dropped[len(DOWNLOADS) + 1:].split("/")[0]
@@ -197,6 +218,7 @@ def collect():
             copy = "waiting" if seed == "done" else "-"
         it["seed_pct"] = round(100 * (1 - it["left"] / size), 1) if it["size"] else 0
         it["copy_pct"] = round(min(100, 100 * have / size), 1) if it["size"] else 0
+        it["have"] = have
         it["seed"] = seed
         it["copy"] = copy
         st = it.get("state") or ""
@@ -251,7 +273,9 @@ def collect():
         db = total_on_dune - _last_bytes["b"]
         if dt > 0 and db >= 0:
             speed = db / dt
-    _last_bytes.update(t=now, b=total_on_dune)
+            if _last_bytes.get("speed"):
+                speed = 0.5 * speed + 0.5 * _last_bytes["speed"]
+    _last_bytes.update(t=now, b=total_on_dune, speed=speed)
 
     try:
         vfs = os.statvfs(MEDIA)
