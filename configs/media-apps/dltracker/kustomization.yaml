@@ -1,0 +1,16 @@
+---
+# The ConfigMap is generated from app.py and index.html. Its name gets a
+# hash of the content, so any change to either file rolls the pod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: media
+resources:
+  - manifests.yaml
+configMapGenerator:
+  - name: dltracker-app
+    files:
+      - app.py
+      - index.html
+    options:
+      labels:
+        app: dltracker
