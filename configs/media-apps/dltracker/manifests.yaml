@@ -1,0 +1,164 @@
+---
+# dltracker: one page that follows every download from the seedbox to the
+# library, on downloads.homelab.org.ng.
+#
+# For each item Sonarr, Radarr or Lidarr grabbed it shows three stages:
+# 1. Seedbox: qBittorrent progress, as the apps report it.
+# 2. Copy to dune: dune's rclone job (TrueNAS cron job 1) copying it into
+#    /mnt/Dune/Media/downloads. Finished files plus rclone's *.partial
+#    files give the progress.
+# 3. Import: the app's queue state, then its import history.
+# Also: recent imports, failures, things in downloads no app imported,
+# free space on dune and the current copy speed.
+#
+# Read only. It only calls GET endpoints of the apps and mounts the media
+# share read-only. Code: app.py and index.html in this folder (standard
+# library Python, no dependencies). See docs/ai-notes/2026-12-14-dltracker.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dltracker
+  namespace: media
+  labels:
+    app: dltracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dltracker
+  template:
+    metadata:
+      labels:
+        app: dltracker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # Same uid as the arr apps, which own most files in downloads.
+        runAsUser: 911
+        runAsGroup: 1000
+      containers:
+        - name: dltracker
+          # 3.13.18-alpine3.24 is from 2026-11-12.
+          image: python:3.13.18-alpine3.24
+          command: ["python", "-u", "/app/app.py"]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: TZ
+              value: "Africa/Lagos"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: MEDIA_ROOT
+              value: "/media"
+            - name: REFRESH_SECONDS
+              value: "30"
+            # How far back the "Imported" list goes.
+            - name: HISTORY_HOURS
+              value: "48"
+            - name: RADARR_URL
+              value: "http://radarr.media.svc.cluster.local:7878"
+            - name: SONARR_URL
+              value: "http://sonarr.media.svc.cluster.local:8989"
+            - name: LIDARR_URL
+              value: "http://lidarr.media.svc.cluster.local:8686"
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dltracker-secrets
+                  key: radarr-api-key
+            - name: SONARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dltracker-secrets
+                  key: sonarr-api-key
+            - name: LIDARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dltracker-secrets
+                  key: lidarr-api-key
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+            # Same share and path as the apps, so the paths their APIs
+            # report can be read here as they are.
+            - name: media
+              mountPath: /media
+              readOnly: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          # Ready once the first refresh has worked. Liveness only checks the
+          # port: a restart would not fix an app that is down.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+      volumes:
+        - name: app
+          configMap:
+            name: dltracker-app
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-root-pvc
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dltracker
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: dltracker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dltracker
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - downloads.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: downloads.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dltracker
+                port:
+                  name: http

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Downloads</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--ink:#16191d;--muted:#667080;--line:#e3e6ea;
+  --blue:#2f6fde;--green:#1f9d55;--amber:#c27c0e;--red:#d0393e;--violet:#7a52d1;--track:#eceff3;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111418;--card:#1a1e24;--ink:#e7eaee;--muted:#98a2b0;--line:#2a3039;
+  --blue:#6b9cff;--green:#43c27c;--amber:#e3a33a;--red:#ff6b6f;--violet:#a98bff;--track:#262c34;
+  color-scheme:dark;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:28px 0 10px}
+.meta{color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--muted)}
+.dot.on{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.card.sel{outline:2px solid var(--blue)}
+.card .n{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.card .l{color:var(--muted);font-size:12.5px}
+.card .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.disk{height:6px;background:var(--track);border-radius:3px;margin-top:8px;overflow:hidden}
+.disk i{display:block;height:100%;background:var(--blue)}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:color-mix(in srgb,var(--card) 92%,var(--ink))}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.what{font-weight:600}
+.rel{color:var(--muted);font-size:12px;word-break:break-all}
+.app{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-right:6px;text-transform:capitalize}
+.bar{width:130px;height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.bl{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.b-seedbox{color:var(--violet);background:color-mix(in srgb,var(--violet) 14%,transparent)}
+.b-copy{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.b-wait{color:var(--muted);background:var(--track)}
+.b-pend{color:var(--amber);background:color-mix(in srgb,var(--amber) 15%,transparent)}
+.b-ok{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.b-bad{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+.msg{font-size:12px;color:var(--red);margin-top:4px;max-width:340px}
+.empty{padding:18px;color:var(--muted)}
+.err{background:color-mix(in srgb,var(--red) 12%,var(--card));border:1px solid var(--red);color:var(--ink);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.chip{font-size:12px;color:var(--blue);cursor:pointer;margin-left:8px;font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Downloads</h1>
+    <span class="meta" id="sync"></span>
+    <span class="meta" id="upd"></span>
+  </header>
+  <div id="err"></div>
+  <div class="cards" id="cards"></div>
+
+  <h2>In the pipeline <span class="meta" id="qcount"></span><span class="chip" id="clear" hidden>show all</span></h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Title</th><th class="num">Size</th><th>Seedbox</th><th>Copy to dune</th><th>Import</th></tr></thead>
+    <tbody id="queue"></tbody>
+  </table></div>
+
+  <h2>Imported <span class="meta" id="icount"></span></h2>
+  <div class="tbl"><table>
+    <thead><tr><th>When</th><th>Title</th><th>Quality</th><th>Into</th></tr></thead>
+    <tbody id="imports"></tbody>
+  </table></div>
+
+  <div id="failwrap" hidden>
+    <h2>Failed</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>When</th><th>Title</th><th>Why</th></tr></thead>
+      <tbody id="fails"></tbody>
+    </table></div>
+  </div>
+
+  <div id="untwrap" hidden>
+    <h2>In downloads, not imported by any app <span class="meta">(new in the last 7 days: stopped downloads, manual torrents)</span></h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Name</th><th class="num">Size</th><th>Last change</th></tr></thead>
+      <tbody id="untracked"></tbody>
+    </table></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const gb=b=>b>=1e12?(b/1e12).toFixed(2)+" TB":b>=1e9?(b/1e9).toFixed(1)+" GB":(b/1e6).toFixed(0)+" MB";
+const ago=t=>{const s=(Date.now()-(typeof t==="number"?t*1000:Date.parse(t)))/1000;
+  if(s<90)return "just now";if(s<3600)return Math.round(s/60)+" min ago";if(s<86400)return Math.round(s/3600)+" h ago";return Math.round(s/86400)+" d ago";};
+let filter=null, last=null;
+const STAGES={
+  "failed":["Failed","b-bad"],"blocked":["Import blocked","b-bad"],
+  "seedbox":["On seedbox","b-seedbox"],"copy-waiting":["Waiting to copy","b-wait"],
+  "copy-copying":["Copying","b-copy"],"import-pending":["Waiting for import","b-pend"],
+  "importing":["Importing","b-pend"],"imported":["Imported","b-ok"]};
+function bar(pct,color){return `<div class="bar"><i style="width:${pct}%;background:var(${color})"></i></div>`}
+function render(st){
+  last=st;
+  $("err").innerHTML=st.error?`<div class="err">Last refresh failed: ${esc(st.error)}. Showing older data.</div>`:"";
+  const d=st.data; if(!d){$("queue").innerHTML=`<tr><td colspan=5 class="empty">Loading…</td></tr>`;return}
+  $("upd").textContent="updated "+ago(st.updated);
+  $("sync").innerHTML=`<span class="dot ${d.syncing?"on":""}"></span>`+(d.syncing?`seedbox sync running`+(d.speed?` · ${(d.speed/1e6).toFixed(0)} MB/s`:"")+(d.speed&&d.left_to_copy?` · ~${fmtEta(d.left_to_copy/d.speed)} left`:""):"seedbox sync idle");
+  const q=d.queue, cnt=s=>q.filter(i=>s.includes(i.stage));
+  const sum=a=>a.reduce((x,i)=>x+i.size,0);
+  const C=[
+    ["seedbox","On seedbox",cnt(["seedbox"])],
+    ["copy-waiting","Waiting to copy",cnt(["copy-waiting"])],
+    ["copy-copying","Copying",cnt(["copy-copying"])],
+    ["import-pending","Waiting for import",cnt(["import-pending","importing"])],
+    ["problems","Blocked / failed",cnt(["blocked","failed"])],
+  ];
+  let h=C.map(([k,l,a])=>`<div class="card ${filter===k?"sel":""}" data-f="${k}"><div class="n">${a.length}</div><div class="l">${l}</div><div class="s">${a.length?gb(sum(a)):"&nbsp;"}</div></div>`).join("");
+  h+=`<div class="card" data-f="imported"><div class="n">${d.imports.length}</div><div class="l">Imported, ${d.history_hours} h</div><div class="s">&nbsp;</div></div>`;
+  if(d.disk){const used=d.disk.total-d.disk.free;h+=`<div class="card" style="cursor:default"><div class="n">${gb(d.disk.free)}</div><div class="l">free on dune</div><div class="disk"><i style="width:${(100*used/d.disk.total).toFixed(1)}%"></i></div><div class="s">${(100*used/d.disk.total).toFixed(0)}% of ${gb(d.disk.total)} used</div></div>`;}
+  $("cards").innerHTML=h;
+  document.querySelectorAll(".card[data-f]").forEach(c=>c.onclick=()=>{const f=c.dataset.f;
+    if(f==="imported"){$("imports").scrollIntoView({behavior:"smooth"});return}
+    filter=filter===f?null:f;render(last)});
+  const show=q.filter(i=>!filter||(filter==="problems"?["blocked","failed"].includes(i.stage):filter==="import-pending"?["import-pending","importing"].includes(i.stage):i.stage===filter));
+  $("clear").hidden=!filter; $("clear").onclick=()=>{filter=null;render(last)};
+  $("qcount").textContent=`${show.length}${filter?" of "+q.length:""} · ${gb(sum(show))}`;
+  $("queue").innerHTML=show.length?show.map(i=>{
+    const [sl,sc]=STAGES[i.stage]||[i.stage,"b-wait"];
+    const seed=i.seed==="downloading"?`${bar(i.seed_pct,"--violet")}<div class="bl">${i.seed_pct}% · ${esc(i.timeleft||"")}</div>`:`${bar(100,"--violet")}<div class="bl">done</div>`;
+    const copy=i.copy==="done"?`${bar(100,"--green")}<div class="bl">on dune</div>`:i.copy==="-"?`<div class="bl">after seedbox</div>`:`${bar(i.copy_pct,"--blue")}<div class="bl">${i.copy==="waiting"?"waiting":i.copy_pct+"%"}</div>`;
+    const msgs=i.messages.length?`<div class="msg">${i.messages.slice(0,3).map(esc).join("<br>")}</div>`:"";
+    const eps=i.app==="sonarr"&&i.episodes>1?` · ${i.episodes} episodes`:"";
+    return `<tr><td><span class="app">${esc(i.app)}</span><span class="what">${esc(i.what||i.release)}</span><div class="rel">${esc(i.release)}${eps}${i.quality?" · "+esc(i.quality):""}</div></td>
+      <td class="num">${gb(i.size)}</td><td>${seed}</td><td>${copy}</td><td><span class="badge ${sc}">${sl}</span>${msgs}</td></tr>`}).join("")
+    :`<tr><td colspan=5 class="empty">${filter?"Nothing in this stage.":"Nothing in the pipeline. All caught up."}</td></tr>`;
+  $("icount").textContent=`last ${d.history_hours} hours · ${d.imports.length}`;
+  $("imports").innerHTML=d.imports.length?d.imports.map(i=>`<tr><td style="white-space:nowrap">${ago(i.date)}</td>
+    <td><span class="app">${esc(i.app)}</span><span class="what">${esc(i.what||i.release)}</span><div class="rel">${esc(i.release)}${i.files>1?" · "+i.files+" files":""}</div></td>
+    <td>${esc(i.quality||"")}</td><td class="rel">${esc(i.to||"")}</td></tr>`).join(""):`<tr><td colspan=4 class="empty">No imports in this period.</td></tr>`;
+  $("failwrap").hidden=!d.failures.length;
+  $("fails").innerHTML=d.failures.map(f=>`<tr><td style="white-space:nowrap">${ago(f.date)}</td><td><span class="app">${esc(f.app)}</span><span class="what">${esc(f.what||"")}</span><div class="rel">${esc(f.release)}</div></td><td class="rel">${esc(f.why||f.event)}</td></tr>`).join("");
+  $("untwrap").hidden=!d.untracked.length;
+  $("untracked").innerHTML=d.untracked.map(u=>`<tr><td class="rel" style="color:var(--ink)">${esc(u.name)}${u.copying?' <span class="badge b-copy">copying</span>':""}</td><td class="num">${gb(u.size)}</td><td>${ago(u.mtime)}</td></tr>`).join("");
+}
+function fmtEta(s){if(!isFinite(s))return "";const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h} h ${m} min`:`${m} min`}
+async function tick(){try{const r=await fetch("api/status",{cache:"no-store"});render(await r.json())}catch(e){$("err").innerHTML=`<div class="err">Cannot reach the tracker: ${esc(e)}</div>`}}
+tick();setInterval(tick,15000);
+</script>
+</body>
+</html>
