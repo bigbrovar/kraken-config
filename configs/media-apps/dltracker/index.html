@@ -4,155 +4,282 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Downloads</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fde' d='M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4L11 13.6V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#f6f7f9;--card:#fff;--ink:#16191d;--muted:#667080;--line:#e3e6ea;
-  --blue:#2f6fde;--green:#1f9d55;--amber:#c27c0e;--red:#d0393e;--violet:#7a52d1;--track:#eceff3;
+  --bg:#f4f5f7;--card:#ffffff;--ink:#14171c;--ink2:#3d4450;--muted:#6b7482;--faint:#9aa2ae;--line:#e4e7eb;--track:#e9ecf0;
+  --seed:#7b52d6;--copy:#2f6fde;--wait:#8a93a0;--imp:#c47a0a;--ok:#1d9a57;--bad:#d23c41;
+  --shadow:0 1px 2px rgba(20,23,28,.05),0 2px 8px rgba(20,23,28,.04);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#111418;--card:#1a1e24;--ink:#e7eaee;--muted:#98a2b0;--line:#2a3039;
-  --blue:#6b9cff;--green:#43c27c;--amber:#e3a33a;--red:#ff6b6f;--violet:#a98bff;--track:#262c34;
-  color-scheme:dark;}}
+  --bg:#0f1216;--card:#171b21;--ink:#e8ebef;--ink2:#c3c9d2;--muted:#9099a6;--faint:#6a7380;--line:#262c35;--track:#232932;
+  --seed:#a586ff;--copy:#6b9dff;--wait:#7d8794;--imp:#e8a63d;--ok:#45c37e;--bad:#ff6b70;
+  --shadow:none;color-scheme:dark;}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 48px}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
-h1{font-size:20px;margin:0}
-h2{font-size:15px;margin:28px 0 10px}
-.meta{color:var(--muted);font-size:13px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--muted)}
-.dot.on{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
-.card.sel{outline:2px solid var(--blue)}
-.card .n{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
-.card .l{color:var(--muted);font-size:12.5px}
-.card .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.disk{height:6px;background:var(--track);border-radius:3px;margin-top:8px;overflow:hidden}
-.disk i{display:block;height:100%;background:var(--blue)}
-.tbl{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:760px}
-th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--muted);font-weight:600;background:color-mix(in srgb,var(--card) 92%,var(--ink))}
-tr:last-child td{border-bottom:0}
-td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.what{font-weight:600}
-.rel{color:var(--muted);font-size:12px;word-break:break-all}
-.app{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-right:6px;text-transform:capitalize}
-.bar{width:130px;height:8px;background:var(--track);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%}
-.bl{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
-.b-seedbox{color:var(--violet);background:color-mix(in srgb,var(--violet) 14%,transparent)}
-.b-copy{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
-.b-wait{color:var(--muted);background:var(--track)}
-.b-pend{color:var(--amber);background:color-mix(in srgb,var(--amber) 15%,transparent)}
-.b-ok{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
-.b-bad{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
-.msg{font-size:12px;color:var(--red);margin-top:4px;max-width:340px}
-.empty{padding:18px;color:var(--muted)}
-.err{background:color-mix(in srgb,var(--red) 12%,var(--card));border:1px solid var(--red);color:var(--ink);border-radius:8px;padding:10px 12px;margin-bottom:12px}
-.chip{font-size:12px;color:var(--blue);cursor:pointer;margin-left:8px;font-weight:500}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:18px}
+h1{font-size:22px;letter-spacing:-.01em;margin:0}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--muted)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.live.on{color:var(--ok)}
+.live.on i{background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
+.upd{font-size:12.5px;color:var(--faint);margin-left:auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.err{border-color:var(--bad);padding:10px 14px;margin-bottom:14px;color:var(--ink)}
+
+/* hero */
+.hero{padding:20px 22px 18px;display:grid;grid-template-columns:1fr auto;gap:18px 28px;align-items:end}
+.hero .big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.hero .big small{font-size:15px;font-weight:500;color:var(--muted);letter-spacing:0}
+.hero .sub{color:var(--muted);margin-top:4px}
+.hero .sub b{color:var(--ink2);font-weight:600}
+.meter{grid-column:1/-1;height:10px;background:var(--track);border-radius:99px;overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.disk{text-align:right;min-width:150px}
+.disk .v{font-size:18px;font-weight:650}
+.disk .l{font-size:12px;color:var(--muted)}
+.disk .m{height:5px;background:var(--track);border-radius:9px;margin-top:6px;overflow:hidden}
+.disk .m i{display:block;height:100%;background:var(--ink2);opacity:.55}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:12px}
+.step{position:relative;padding:12px 14px 12px 16px;background:var(--card);border:1px solid var(--line);margin-left:-1px;cursor:pointer;transition:background .15s}
+.step:first-child{border-radius:12px 0 0 12px;margin-left:0}
+.step:last-child{border-radius:0 12px 12px 0}
+.step:hover{background:color-mix(in srgb,var(--card) 94%,var(--ink))}
+.step .n{font-size:22px;font-weight:700;line-height:1.15}
+.step .l{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.step .l i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.step .s{font-size:12px;color:var(--faint);min-height:17px}
+.step.zero .n{color:var(--faint);font-weight:500}
+.step::after{content:"";position:absolute;right:-7px;top:50%;width:12px;height:12px;background:inherit;border-top:1px solid var(--line);border-right:1px solid var(--line);transform:translateY(-50%) rotate(45deg);z-index:1}
+.step:last-child::after{display:none}
+.alert{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--bad) 10%,var(--card));border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line));color:var(--ink);cursor:pointer}
+.alert b{color:var(--bad)}
+
+/* sections */
+section{margin-top:30px}
+.sh{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.sh h2{font-size:15px;margin:0;letter-spacing:-.005em}
+.sh .c{font-size:12.5px;color:var(--muted)}
+.sh .act{margin-left:auto;font-size:12.5px;color:var(--copy);cursor:pointer;font-weight:600;background:none;border:0;padding:0}
+
+/* rows */
+.list{overflow:hidden}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;padding:12px 16px;border-top:1px solid var(--line);align-items:center}
+.row:first-child{border-top:0}
+.poster{width:40px;height:60px;border-radius:6px;background:var(--track) center/cover no-repeat;flex:none;display:grid;place-items:center;color:var(--faint);font-size:11px;font-weight:700}
+.row.compact{padding:9px 16px}
+.row.compact .poster{width:30px;height:45px;border-radius:5px}
+.t{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;align-items:center}
+.tag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--track);color:var(--ink2);white-space:nowrap}
+.tag.app{background:none;border:1px solid var(--line);color:var(--muted);text-transform:capitalize}
+.tag.a{color:var(--copy);background:color-mix(in srgb,var(--copy) 12%,transparent)}
+.rel{font-size:11.5px;color:var(--faint);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.right{text-align:right;white-space:nowrap}
+.right .v{font-weight:650}
+.right .s{font-size:12px;color:var(--muted)}
+.prog{grid-column:2/-1;display:flex;align-items:center;gap:10px;margin-top:6px}
+.bar{flex:1;height:7px;background:var(--track);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .6s ease}
+.bar.go i{background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.28) 50%,transparent 100%);background-size:200px 100%;animation:sheen 1.8s linear infinite}
+@keyframes sheen{from{background-position:-200px 0}to{background-position:200px 0}}
+.pct{font-size:12px;font-weight:650;min-width:44px;text-align:right}
+.msg{grid-column:2/-1;font-size:12.5px;color:var(--bad);margin-top:4px}
+.more{display:block;width:100%;padding:11px;border:0;border-top:1px solid var(--line);background:none;color:var(--copy);font:inherit;font-weight:600;font-size:13px;cursor:pointer}
+.empty{padding:18px 16px;color:var(--muted)}
+
+/* imported grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:14px}
+.tile .p{aspect-ratio:2/3;border-radius:10px;background:var(--track) center/cover no-repeat;position:relative;box-shadow:var(--shadow);display:grid;place-items:center;color:var(--faint);font-weight:700;font-size:22px;overflow:hidden}
+.tile .p .ok{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--ok);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.tile .p .ok svg{width:12px;height:12px}
+.tile .t{font-size:13px;margin-top:7px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+.tile .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+details.untr summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px}
+details.untr summary::-webkit-details-marker{display:none}
+details.untr summary h2::before{content:"▸ ";color:var(--faint)}
+details.untr[open] summary h2::before{content:"▾ "}
+
+@media (max-width:720px){
+  .hero{grid-template-columns:1fr}
+  .disk{text-align:left}
+  .flow{grid-template-columns:repeat(2,1fr);gap:8px}
+  .step,.step:first-child,.step:last-child{border-radius:12px;margin-left:0}
+  .step::after{display:none}
+  .step:nth-child(5){grid-column:1/-1}
+  .hero .big{font-size:28px}
+  .upd{margin-left:0;width:100%}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>Downloads</h1>
-    <span class="meta" id="sync"></span>
-    <span class="meta" id="upd"></span>
+    <span class="live" id="live"><i></i><span id="livet">connecting…</span></span>
+    <span class="upd" id="upd"></span>
   </header>
   <div id="err"></div>
-  <div class="cards" id="cards"></div>
 
-  <h2>In the pipeline <span class="meta" id="qcount"></span><span class="chip" id="clear" hidden>show all</span></h2>
-  <div class="tbl"><table>
-    <thead><tr><th>Title</th><th class="num">Size</th><th>Seedbox</th><th>Copy to dune</th><th>Import</th></tr></thead>
-    <tbody id="queue"></tbody>
-  </table></div>
+  <div class="panel hero" id="hero"></div>
+  <div class="flow" id="flow"></div>
+  <div id="alert"></div>
 
-  <h2>Imported <span class="meta" id="icount"></span></h2>
-  <div class="tbl"><table>
-    <thead><tr><th>When</th><th>Title</th><th>Quality</th><th>Into</th></tr></thead>
-    <tbody id="imports"></tbody>
-  </table></div>
-
-  <div id="failwrap" hidden>
-    <h2>Failed</h2>
-    <div class="tbl"><table>
-      <thead><tr><th>When</th><th>Title</th><th>Why</th></tr></thead>
-      <tbody id="fails"></tbody>
-    </table></div>
-  </div>
-
-  <div id="untwrap" hidden>
-    <h2>In downloads, not imported by any app <span class="meta">(new in the last 7 days: stopped downloads, manual torrents)</span></h2>
-    <div class="tbl"><table>
-      <thead><tr><th>Name</th><th class="num">Size</th><th>Last change</th></tr></thead>
-      <tbody id="untracked"></tbody>
-    </table></div>
-  </div>
+  <section id="s-attn" hidden><div class="sh"><h2>Needs attention</h2><span class="c" id="c-attn"></span></div><div class="panel list" id="attn"></div></section>
+  <section id="s-copy" hidden><div class="sh"><h2>Copying to dune</h2><span class="c" id="c-copy"></span></div><div class="panel list" id="copy"></div></section>
+  <section id="s-seed" hidden><div class="sh"><h2>Downloading on the seedbox</h2><span class="c" id="c-seed"></span></div><div class="panel list" id="seed"></div></section>
+  <section id="s-imp" hidden><div class="sh"><h2>Waiting for import</h2><span class="c" id="c-imp"></span></div><div class="panel list" id="imp"></div></section>
+  <section id="s-next" hidden><div class="sh"><h2>Up next</h2><span class="c" id="c-next"></span></div><div class="panel list" id="next"></div></section>
+  <section id="s-done"><div class="sh"><h2>Recently imported</h2><span class="c" id="c-done"></span></div><div id="done"></div></section>
+  <section id="s-fail" hidden><div class="sh"><h2>Failed</h2><span class="c">last 48 hours</span></div><div class="panel list" id="fail"></div></section>
+  <section id="s-untr" hidden>
+    <details class="untr"><summary class="sh"><h2>Not imported by any app</h2><span class="c" id="c-untr"></span></summary>
+    <div class="panel list" id="untr" style="margin-top:10px"></div></details>
+  </section>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const gb=b=>b>=1e12?(b/1e12).toFixed(2)+" TB":b>=1e9?(b/1e9).toFixed(1)+" GB":(b/1e6).toFixed(0)+" MB";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gb=b=>!b?"0 GB":b>=1e12?(b/1e12).toFixed(2)+" TB":b>=1e9?(b/1e9).toFixed(1)+" GB":(b/1e6).toFixed(0)+" MB";
 const ago=t=>{const s=(Date.now()-(typeof t==="number"?t*1000:Date.parse(t)))/1000;
   if(s<90)return "just now";if(s<3600)return Math.round(s/60)+" min ago";if(s<86400)return Math.round(s/3600)+" h ago";return Math.round(s/86400)+" d ago";};
-let filter=null, last=null;
-const STAGES={
-  "failed":["Failed","b-bad"],"blocked":["Import blocked","b-bad"],
-  "seedbox":["On seedbox","b-seedbox"],"copy-waiting":["Waiting to copy","b-wait"],
-  "copy-copying":["Copying","b-copy"],"import-pending":["Waiting for import","b-pend"],
-  "importing":["Importing","b-pend"],"imported":["Imported","b-ok"]};
-function bar(pct,color){return `<div class="bar"><i style="width:${pct}%;background:var(${color})"></i></div>`}
+const dur=s=>{if(!isFinite(s)||s<=0)return "";const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.round(s%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`;};
+const OK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const open={};let last=null;
+
+/* Quality and audio, pulled out of the release name. */
+function tags(rel,quality){
+  const r=" "+(rel||"").replace(/[._]/g," ")+" ",out=[];
+  if(quality)out.push([quality,""]);
+  const A=[[/truehd\s*atmos|atmos.*truehd/i,"TrueHD Atmos"],[/dts[\s-]?x\b/i,"DTS:X"],[/dts[\s-]?hd[\s-]?ma/i,"DTS-HD MA"],[/truehd/i,"TrueHD"],
+    [/(ddp|dd\+|eac3|e-ac-3)\s*\d?\s*\d?\s*atmos|atmos/i,"DD+ Atmos"],[/\bflac\b/i,"FLAC"],[/\b(ddp|dd\+|eac3|e-ac-3)/i,"DD+"],[/\bdts\b/i,"DTS"],
+    [/\b(dd|ac3)\s*\d/i,"DD"],[/\bopus\b/i,"Opus"],[/\baac/i,"AAC"]];
+  for(const[re,n]of A)if(re.test(r)){out.push([n,"a"]);break}
+  const ch=r.match(/\b([1-7])[ .]([01])\b(?!\s*(gb|mb|p\b))/i);if(ch)out.push([ch[1]+"."+ch[2],"a"]);
+  if(/\b(hdr10\+?|hdr|dv|dovi|dolby vision)\b/i.test(r)&&!/\bsdr\b/i.test(r))out.push(["HDR",""]);
+  return out.map(([t,c])=>`<span class="tag ${c}">${esc(t)}</span>`).join("");
+}
+function poster(url,name,cls="poster"){
+  return url?`<div class="${cls}" style="background-image:url('${esc(url).replace(/\(/g,"%28").replace(/\)/g,"%29")}')"></div>`
+            :`<div class="${cls}">${esc((name||"?").replace(/^the\s+/i,"").charAt(0).toUpperCase())}</div>`;
+}
+function bar(pct,color,moving){return `<div class="bar ${moving?"go":""}"><i style="width:${Math.max(pct,pct>0?1.5:0)}%;background-color:var(${color})"></i></div>`}
+
+/* Group episodes of one series that are in the same stage. */
+function grouped(items){
+  const g=new Map();
+  for(const i of items){const k=i.app==="sonarr"?i.group:i.id;
+    if(!g.has(k))g.set(k,{...i,members:[i],size:0,have:0});
+    const x=g.get(k);if(x.members[0]!==i)x.members.push(i);x.size+=i.size;x.have+=i.have||0;}
+  return [...g.values()];
+}
+function epLabel(x){
+  if(x.app!=="sonarr")return "";
+  const n=x.members.reduce((a,i)=>a+(i.episodes||1),0);
+  const seasons=[...new Set(x.members.map(i=>i.season).filter(s=>s!=null))];
+  return (seasons.length===1?`Season ${seasons[0]} · `:"")+(n===1?"1 episode":`${n} episodes`);
+}
+function row(x,{mode,color,moving,compact,speedShare}){
+  const what=x.what||x.release, eps=epLabel(x);
+  const rel=x.members.length===1?x.release:`${x.members.length} releases`;
+  let right="",prog="";
+  if(mode==="copy"){
+    const pct=Math.min(100,100*x.have/(x.size||1));
+    const eta=speedShare?dur((x.size-x.have)/speedShare):"";
+    right=x.have>1e6?`<div class="v num">${gb(x.have)}</div><div class="s num">of ${gb(x.size)}</div>`:`<div class="v num">${gb(x.size)}</div><div class="s">starting</div>`;
+    prog=`<div class="prog">${bar(pct,color,moving&&pct<100)}<span class="pct num">${x.have>1e6?pct.toFixed(0)+"%":"–"}</span></div>${eta&&pct>0?`<div class="msg" style="color:var(--muted);margin-top:0;font-size:12px">about ${eta} left</div>`:""}`;
+  }else if(mode==="seed"){
+    const pct=x.members.reduce((a,i)=>a+i.seed_pct*i.size,0)/(x.size||1);
+    right=`<div class="v num">${gb(x.size)}</div><div class="s num">${esc(x.timeleft||"")}</div>`;
+    prog=`<div class="prog">${bar(pct,color,true)}<span class="pct num">${pct.toFixed(0)}%</span></div>`;
+  }else{
+    right=`<div class="v num">${gb(x.size)}</div>`;
+  }
+  const msgs=[...new Set(x.members.flatMap(i=>i.messages||[]))];
+  return `<div class="row ${compact?"compact":""}">${poster(x.poster,what)}
+    <div style="min-width:0"><div class="t">${esc(what)}</div>
+      <div class="meta"><span class="tag app">${esc(x.app)}</span>${eps?`<span class="tag">${esc(eps)}</span>`:""}${tags(x.release,x.quality)}</div>
+      ${compact?"":`<div class="rel" title="${esc(x.release)}">${esc(rel)}</div>`}</div>
+    <div class="right">${right}</div>${prog}
+    ${mode==="attn"&&msgs.length?`<div class="msg">${msgs.slice(0,3).map(esc).join("<br>")}</div>`:""}</div>`;
+}
+function fill(key,items,opts,limit){
+  const sec=$("s-"+key);sec.hidden=!items.length;if(!items.length)return;
+  const g=grouped(items);
+  $("c-"+key).textContent=`${g.length} · ${gb(items.reduce((a,i)=>a+i.size,0))}`;
+  const lim=limit&&!open[key]?limit:g.length;
+  let h=g.slice(0,lim).map(x=>row(x,opts)).join("");
+  if(limit&&g.length>limit)h+=`<button class="more" data-k="${key}">${open[key]?"Show fewer":`Show all ${g.length}`}</button>`;
+  $(key).innerHTML=h;
+}
 function render(st){
   last=st;
-  $("err").innerHTML=st.error?`<div class="err">Last refresh failed: ${esc(st.error)}. Showing older data.</div>`:"";
-  const d=st.data; if(!d){$("queue").innerHTML=`<tr><td colspan=5 class="empty">Loading…</td></tr>`;return}
-  $("upd").textContent="updated "+ago(st.updated);
-  $("sync").innerHTML=`<span class="dot ${d.syncing?"on":""}"></span>`+(d.syncing?`seedbox sync running`+(d.speed?` · ${(d.speed/1e6).toFixed(0)} MB/s`:"")+(d.speed&&d.left_to_copy?` · ~${fmtEta(d.left_to_copy/d.speed)} left`:""):"seedbox sync idle");
-  const q=d.queue, cnt=s=>q.filter(i=>s.includes(i.stage));
-  const sum=a=>a.reduce((x,i)=>x+i.size,0);
-  const C=[
-    ["seedbox","On seedbox",cnt(["seedbox"])],
-    ["copy-waiting","Waiting to copy",cnt(["copy-waiting"])],
-    ["copy-copying","Copying",cnt(["copy-copying"])],
-    ["import-pending","Waiting for import",cnt(["import-pending","importing"])],
-    ["problems","Blocked / failed",cnt(["blocked","failed"])],
-  ];
-  let h=C.map(([k,l,a])=>`<div class="card ${filter===k?"sel":""}" data-f="${k}"><div class="n">${a.length}</div><div class="l">${l}</div><div class="s">${a.length?gb(sum(a)):"&nbsp;"}</div></div>`).join("");
-  h+=`<div class="card" data-f="imported"><div class="n">${d.imports.length}</div><div class="l">Imported, ${d.history_hours} h</div><div class="s">&nbsp;</div></div>`;
-  if(d.disk){const used=d.disk.total-d.disk.free;h+=`<div class="card" style="cursor:default"><div class="n">${gb(d.disk.free)}</div><div class="l">free on dune</div><div class="disk"><i style="width:${(100*used/d.disk.total).toFixed(1)}%"></i></div><div class="s">${(100*used/d.disk.total).toFixed(0)}% of ${gb(d.disk.total)} used</div></div>`;}
-  $("cards").innerHTML=h;
-  document.querySelectorAll(".card[data-f]").forEach(c=>c.onclick=()=>{const f=c.dataset.f;
-    if(f==="imported"){$("imports").scrollIntoView({behavior:"smooth"});return}
-    filter=filter===f?null:f;render(last)});
-  const show=q.filter(i=>!filter||(filter==="problems"?["blocked","failed"].includes(i.stage):filter==="import-pending"?["import-pending","importing"].includes(i.stage):i.stage===filter));
-  $("clear").hidden=!filter; $("clear").onclick=()=>{filter=null;render(last)};
-  $("qcount").textContent=`${show.length}${filter?" of "+q.length:""} · ${gb(sum(show))}`;
-  $("queue").innerHTML=show.length?show.map(i=>{
-    const [sl,sc]=STAGES[i.stage]||[i.stage,"b-wait"];
-    const seed=i.seed==="downloading"?`${bar(i.seed_pct,"--violet")}<div class="bl">${i.seed_pct}% · ${esc(i.timeleft||"")}</div>`:`${bar(100,"--violet")}<div class="bl">done</div>`;
-    const copy=i.copy==="done"?`${bar(100,"--green")}<div class="bl">on dune</div>`:i.copy==="-"?`<div class="bl">after seedbox</div>`:`${bar(i.copy_pct,"--blue")}<div class="bl">${i.copy==="waiting"?"waiting":i.copy_pct+"%"}</div>`;
-    const msgs=i.messages.length?`<div class="msg">${i.messages.slice(0,3).map(esc).join("<br>")}</div>`:"";
-    const eps=i.app==="sonarr"&&i.episodes>1?` · ${i.episodes} episodes`:"";
-    return `<tr><td><span class="app">${esc(i.app)}</span><span class="what">${esc(i.what||i.release)}</span><div class="rel">${esc(i.release)}${eps}${i.quality?" · "+esc(i.quality):""}</div></td>
-      <td class="num">${gb(i.size)}</td><td>${seed}</td><td>${copy}</td><td><span class="badge ${sc}">${sl}</span>${msgs}</td></tr>`}).join("")
-    :`<tr><td colspan=5 class="empty">${filter?"Nothing in this stage.":"Nothing in the pipeline. All caught up."}</td></tr>`;
-  $("icount").textContent=`last ${d.history_hours} hours · ${d.imports.length}`;
-  $("imports").innerHTML=d.imports.length?d.imports.map(i=>`<tr><td style="white-space:nowrap">${ago(i.date)}</td>
-    <td><span class="app">${esc(i.app)}</span><span class="what">${esc(i.what||i.release)}</span><div class="rel">${esc(i.release)}${i.files>1?" · "+i.files+" files":""}</div></td>
-    <td>${esc(i.quality||"")}</td><td class="rel">${esc(i.to||"")}</td></tr>`).join(""):`<tr><td colspan=4 class="empty">No imports in this period.</td></tr>`;
-  $("failwrap").hidden=!d.failures.length;
-  $("fails").innerHTML=d.failures.map(f=>`<tr><td style="white-space:nowrap">${ago(f.date)}</td><td><span class="app">${esc(f.app)}</span><span class="what">${esc(f.what||"")}</span><div class="rel">${esc(f.release)}</div></td><td class="rel">${esc(f.why||f.event)}</td></tr>`).join("");
-  $("untwrap").hidden=!d.untracked.length;
-  $("untracked").innerHTML=d.untracked.map(u=>`<tr><td class="rel" style="color:var(--ink)">${esc(u.name)}${u.copying?' <span class="badge b-copy">copying</span>':""}</td><td class="num">${gb(u.size)}</td><td>${ago(u.mtime)}</td></tr>`).join("");
+  $("err").innerHTML=st.error?`<div class="panel err">Last refresh failed: ${esc(st.error)}. Showing older data.</div>`:"";
+  const d=st.data;if(!d)return;
+  $("upd").textContent="Updated "+ago(st.updated);
+  $("live").className="live"+(d.syncing?" on":"");
+  $("livet").textContent=d.syncing?"Seedbox sync running":"Seedbox sync idle";
+  const q=d.queue, by=s=>q.filter(i=>s.includes(i.stage)), sum=a=>a.reduce((x,i)=>x+i.size,0);
+  const seed=by(["seedbox"]),copy=by(["copy-copying"]),wait=by(["copy-waiting"]),imp=by(["import-pending","importing"]),attn=by(["blocked","failed"]);
+
+  /* hero: the copy job as a whole */
+  const tot=sum(copy)+sum(wait), haveC=copy.reduce((a,i)=>a+(i.have||0),0), left=tot-haveC;
+  const eta=d.speed?dur(left/d.speed):"";
+  let h=`<div><div class="big num">${tot?gb(left):"All caught up"}${tot?` <small>left to copy</small>`:""}</div>
+    <div class="sub">${tot?`<b class="num">${gb(haveC)}</b> of ${gb(tot)} copied in this batch`:"Nothing waiting on the seedbox."}${d.syncing&&d.speed?` · <b class="num">${(d.speed/1e6).toFixed(0)} MB/s</b>`:""}${eta?` · about <b>${eta}</b> left`:""}</div></div>`;
+  if(d.disk){const used=d.disk.total-d.disk.free,p=100*used/d.disk.total;
+    h+=`<div class="disk"><div class="v num">${gb(d.disk.free)} free</div><div class="l num">dune · ${p.toFixed(0)}% of ${gb(d.disk.total)} used</div><div class="m"><i style="width:${p.toFixed(1)}%"></i></div></div>`;}
+  if(tot)h+=`<div class="meter"><i style="width:${100*haveC/tot}%;background:var(--copy)"></i></div>`;
+  $("hero").innerHTML=h;
+
+  /* flow */
+  const F=[["s-seed","On seedbox",seed,"--seed"],["s-copy","Copying",copy,"--copy"],["s-next","Waiting to copy",wait,"--wait"],["s-imp","Waiting for import",imp,"--imp"],["s-done","Imported · 48 h",null,"--ok"]];
+  $("flow").innerHTML=F.map(([t,l,a,c])=>{const n=a?grouped(a).length:new Set(d.imports.map(i=>i.app+"|"+(i.what||i.release))).size;
+    return `<div class="step ${n?"":"zero"}" data-t="${t}" style="--c:var(${c})"><div class="n num">${n}</div><div class="l"><i></i>${l}</div><div class="s num">${a&&a.length?gb(sum(a)):""}</div></div>`}).join("");
+  $("alert").innerHTML=attn.length?`<div class="alert" data-t="s-attn"><b>${attn.length} need${attn.length===1?"s":""} attention</b><span style="color:var(--muted)">blocked or failed imports, see below</span></div>`:"";
+
+  const share=d.speed&&copy.length?d.speed/copy.length:0;
+  fill("attn",attn,{mode:"attn"});
+  fill("copy",copy,{mode:"copy",color:"--copy",moving:d.syncing,speedShare:share});
+  fill("seed",seed,{mode:"seed",color:"--seed"});
+  fill("imp",imp,{mode:"plain",compact:true});
+  fill("next",wait,{mode:"plain",compact:true},10);
+
+  /* imported grid */
+  $("c-done").textContent=`last ${d.history_hours} hours · ${new Set(d.imports.map(i=>i.app+"|"+(i.what||i.release))).size} titles, ${d.imports.reduce((a,i)=>a+(i.files||1),0)} files`;
+  /* One tile per film, series or album, even when episodes were imported one by one. */
+  const im=new Map();
+  for(const i of d.imports){const k=i.app+"|"+(i.what||i.release);
+    if(!im.has(k))im.set(k,{...i,files:0});const x=im.get(k);x.files+=i.files||1;if(i.date>x.date)x.date=i.date;}
+  const imports=[...im.values()];
+  const lim=open.done?imports.length:12;
+  $("done").innerHTML=imports.length?`<div class="grid">${imports.slice(0,lim).map(i=>{const w=i.what||i.release;
+    return `<div class="tile" title="${esc(i.release)}${i.to?"\n→ "+esc(i.to):""}">${poster(i.poster,w,"p").replace("</div>",`<span class="ok">${OK}</span></div>`)}
+      <div class="t">${esc(w)}</div><div class="s">${ago(i.date)}${i.files>1?` · ${i.files} files`:""}${i.quality?` · ${esc(i.quality)}`:""}</div></div>`}).join("")}</div>
+      ${imports.length>12?`<button class="more" data-k="done" style="border-top:0;margin-top:6px">${open.done?"Show fewer":`Show all ${imports.length}`}</button>`:""}`
+    :`<div class="panel empty">Nothing imported in the last ${d.history_hours} hours.</div>`;
+
+  $("s-fail").hidden=!d.failures.length;
+  $("fail").innerHTML=d.failures.map(f=>`<div class="row compact">${poster(null,f.what||f.release)}<div style="min-width:0"><div class="t">${esc(f.what||f.release)}</div><div class="rel">${esc(f.release)}</div></div><div class="right"><div class="s">${ago(f.date)}</div></div><div class="msg">${esc(f.why||f.event)}</div></div>`).join("");
+
+  $("s-untr").hidden=!d.untracked.length;
+  $("c-untr").textContent=`${d.untracked.length} · ${gb(d.untracked.reduce((a,u)=>a+u.size,0))} · stopped downloads, manual torrents`;
+  $("untr").innerHTML=d.untracked.map(u=>`<div class="row compact">${poster(null,u.name)}<div style="min-width:0"><div class="t" title="${esc(u.name)}">${esc(u.name)}</div><div class="meta">${tags(u.name)}${u.copying?'<span class="tag a">copying</span>':""}</div></div><div class="right"><div class="v num">${gb(u.size)}</div><div class="s">${ago(u.mtime)}</div></div></div>`).join("");
 }
-function fmtEta(s){if(!isFinite(s))return "";const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h} h ${m} min`:`${m} min`}
-async function tick(){try{const r=await fetch("api/status",{cache:"no-store"});render(await r.json())}catch(e){$("err").innerHTML=`<div class="err">Cannot reach the tracker: ${esc(e)}</div>`}}
+document.addEventListener("click",e=>{
+  const m=e.target.closest(".more");if(m){open[m.dataset.k]=!open[m.dataset.k];render(last);return}
+  const t=e.target.closest("[data-t]");if(t){const s=$(t.dataset.t);if(s&&!s.hidden)s.scrollIntoView({behavior:"smooth",block:"start"})}
+});
+async function tick(){try{const r=await fetch("api/status",{cache:"no-store"});render(await r.json())}
+  catch(e){$("err").innerHTML=`<div class="panel err">Cannot reach the tracker: ${esc(e)}</div>`}}
 tick();setInterval(tick,15000);
+setInterval(()=>{if(last&&last.updated)$("upd").textContent="Updated "+ago(last.updated)},5000);
 </script>
 </body>
 </html>
