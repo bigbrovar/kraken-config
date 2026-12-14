@@ -318,18 +318,12 @@ spec:
         # node's root at /host/root, so the textfile collector reads it from
         # there. The first two arguments are the chart's own defaults
         # (79.4.0), repeated because setting extraArgs replaces the list.
-        # nodename: the node's name next to its IP, for heimdall's alerts.
         # See docs/ai-notes/2026-12-14-node-exporter-disk-health.md.
         prometheus-node-exporter:
           extraArgs:
             - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
             - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
             - --collector.textfile.directory=/host/root/var/lib/prometheus/node-exporter
-          prometheus:
-            monitor:
-              relabelings:
-                - sourceLabels: [__meta_kubernetes_pod_node_name]
-                  targetLabel: nodename
 
         # kube-state-metrics (K8s objects)
         kubeStateMetrics:
