@@ -38,6 +38,24 @@ krakenarm01 to 03) had NVMe temperatures from hwmon and nothing else.
   #26 gives them the empty folder. Until then node-exporter could not read
   it there and `NodeTextFileCollectorScrapeError` fired for both.
 
+## Found in the audit the same day
+
+- Debian 12's `prometheus-node-exporter-collectors` depends on
+  `prometheus-node-exporter`, so apt installed Debian's node_exporter on
+  the seven physical nodes. It failed to start, because this chart's
+  node-exporter pod holds port 9100 on the host network, but it was
+  enabled: after a reboot it could take the port first and the pod would
+  crash-loop. kraken-k3s-ansible #26 with infra-ansible #76 stops and
+  masks it. If a node-exporter pod ever crash-loops on "address already in
+  use", check `systemctl status prometheus-node-exporter` on that node.
+- Debian's SMART timer needs a `/dev/sd*`; krakenhp00 has only an NVMe, so
+  a drop-in adds `/dev/nvme*`.
+- smartctl also reports Longhorn's iSCSI volumes (`type="scsi"`). They are
+  left out on heimdall. Longhorn was checked after the first runs: all
+  attached volumes healthy, no kernel errors.
+- The textfile folder also carries `nvme.prom`. The apt, ipmitool and
+  mellanox collectors are turned off.
+
 ## Who uses it
 
 heimdall federates `smartmon_device_smart_healthy`,
