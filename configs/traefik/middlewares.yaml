@@ -11,3 +11,18 @@ spec:
   headers:
     stsSeconds: 31536000
     stsIncludeSubdomains: true
+---
+# Only heimdall (the monitoring Pi, 172.42.0.20) may pass. Used by the
+# Prometheus ingress, which heimdall reads through /federate and its Grafana
+# data source. Traefik sees the real client address because its Service has
+# externalTrafficPolicy: Local.
+# Referenced as traefik-heimdall-only@kubernetescrd.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: heimdall-only
+  namespace: traefik
+spec:
+  ipAllowList:
+    sourceRange:
+      - 172.42.0.20/32

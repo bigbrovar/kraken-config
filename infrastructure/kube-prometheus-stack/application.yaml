@@ -34,6 +34,28 @@ spec:
         prometheus:
           enabled: true
 
+          # Ingress, for heimdall only: it reads a short summary through
+          # /federate, and its Grafana adds this Prometheus as a data source.
+          # The admin API and remote write stay off, so nothing can write
+          # through it. See docs/ai-notes/2026-12-14-prometheus-ingress-heimdall.md.
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: websecure
+              traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd,traefik-heimdall-only@kubernetescrd
+              cert-manager.io/issuer: "null"
+              cert-manager.io/cluster-issuer: "null"
+            hosts:
+              - prometheus.homelab.org.ng
+            paths:
+              - /
+            pathType: Prefix
+            tls:
+              - secretName: wildcard-homelab-tls
+                hosts:
+                  - prometheus.homelab.org.ng
+
           prometheusSpec:
             # Retention
             retention: 30d
