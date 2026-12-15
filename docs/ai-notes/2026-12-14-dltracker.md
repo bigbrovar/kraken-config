@@ -183,3 +183,21 @@ are gone), with made-up history (a resolved film and a manual one dropped; a
 real failure, a failure after an older import, and a failed episode next to
 an imported one still shown), and in headless Chrome (Clear hides the
 section, it stays hidden after a reload, a new failure shows on its own).
+
+## Changed on 2026-12-15: CPU throttling
+
+Written by Claude, on request. The pod raised CPUThrottlingHigh: about 36%
+of its CPU periods were throttled, although its average use was around
+1 millicore.
+
+- Cause: every refresh (30 s) asked each app for 3000 history records with
+  full series, film or album data. From Sonarr that was 17.6 MB of JSON,
+  parsed in one burst, while only about 500 records fell in the 7-day
+  window the tracker uses.
+- `app.py` now calls `/history/since?date=<7 days ago>` (2.7 MB from
+  Sonarr, 1.8 MB from Radarr) and sorts the result newest first, with the
+  record id as tiebreak, as the paged call returned it. CPU per refresh,
+  measured locally: 0.26 s before, 0.08 s after. Output compared with the
+  previous version on live data: identical.
+- CPU limit raised from 500m to 1000m, like the other media apps, so a
+  parsing burst is not throttled.
