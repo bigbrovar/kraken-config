@@ -31,6 +31,18 @@ spec:
       labels:
         app: radarr
     spec:
+      # Prefer the x86 nodes, like Lidarr: a library scan on a Pi 4 (4 GB) pushed
+      # krakenarm02 into swapping on 2026-12-15, and its SSD to 66 °C.
+      # Preferred, not required, so it still runs if no x86 node can take it.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: [amd64]
       # REMOVED Pod-level securityContext to match Lidarr
       containers:
         - name: radarr
