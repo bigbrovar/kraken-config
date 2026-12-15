@@ -129,6 +129,9 @@ h3{font-size:13.5px;font-weight:600;color:var(--mute);margin:16px 0 0}
 .disk i{display:block;height:100%;transition:width .9s var(--ease)}
 .disk .used{background:var(--ink2)}
 .disk .next{background:repeating-linear-gradient(115deg,var(--go) 0 4px,transparent 4px 7px)}
+.side-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.clear{font-size:13.5px;font-weight:600;color:var(--sea);padding:4px 0}
+.clear:hover{text-decoration:underline}
 .log{margin-top:6px}
 .log>div{padding:9px 0;border-top:1px solid var(--rule);font-size:13.5px}
 .log>div:first-child{border-top:0}
@@ -201,7 +204,7 @@ details[open] summary h2::after{transform:rotate(45deg)}
         <p id="disk-after"></p>
       </section>
       <section id="s-fail" hidden>
-        <h2>Failed</h2>
+        <div class="side-h"><h2>Failed</h2><button class="clear" id="clear-fail" type="button">Clear</button></div>
         <p id="sum-fail"></p>
         <div class="log" id="fail"></div>
       </section>
@@ -429,6 +432,20 @@ function logRow(title, line, red) { const d = el("div"); d.append(el("b", "", ti
 
 let last = null, lost = "", showWait = false, showLib = false, live = null, first = true;
 
+/* Failures cleared with the Clear button. Kept in this browser only, so the
+   tracker stays read only; a new failure has a new key and shows again. */
+const CLEAR_KEY = "dltracker.clearedFailures";
+const failKey = f => [str(f.app), str(f.date), str(f.release)].join("|");
+let cleared = new Set(), shownFails = [];
+try { const v = JSON.parse(localStorage.getItem(CLEAR_KEY) || "[]"); if (Array.isArray(v)) cleared = new Set(v.map(String)); } catch (e) {}
+function clearFails() {
+  for (const f of shownFails) cleared.add(failKey(f));
+  const keep = [...cleared].slice(-300);
+  cleared = new Set(keep);
+  try { localStorage.setItem(CLEAR_KEY, JSON.stringify(keep)); } catch (e) {}
+  render();
+}
+
 function render() {
   const st = last, d = st && st.data && typeof st.data === "object" ? st.data : null;
 
@@ -505,7 +522,8 @@ function render() {
     set(p, !live.left ? "" : short ? `What is left to copy needs ${size(live.left - free)} more than is free.` : `${size(free - live.left)} free once everything waiting has been copied.`); }
 
   /* failures and leftovers */
-  const fails = Array.isArray(d.failures) ? d.failures.filter(f => f && typeof f === "object") : [];
+  const fails = Array.isArray(d.failures) ? d.failures.filter(f => f && typeof f === "object" && !cleared.has(failKey(f))) : [];
+  shownFails = fails;
   $("s-fail").hidden = !fails.length; set($("sum-fail"), `${fails.length} in the last ${hours} hours`);
   $("fail").replaceChildren(...fails.map(f => logRow(str(f.what || f.release), [KIND[f.app], ago(f.date)].filter(Boolean).join(", "), str(f.why) || EVENT[f.event] || str(f.event))));
   const untr = Array.isArray(d.untracked) ? d.untracked.filter(u => u && typeof u === "object") : [];
@@ -567,6 +585,7 @@ function tick() {
 }
 
 $("all-wait").addEventListener("click", () => { showWait = !showWait; render(); });
+$("clear-fail").addEventListener("click", clearFails);
 $("all-lib").addEventListener("click", () => { showLib = !showLib; render(); });
 
 let timer = 0, busy = false;

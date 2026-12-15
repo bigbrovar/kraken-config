@@ -162,3 +162,24 @@ problems (blocked, failed) were treated as trouble.
 
 Note: qBittorrent does not restart errored torrents by itself once the cause
 is gone; they need Force resume in its web UI.
+
+## Changed on 2026-12-15: the failed list only shows open problems
+
+Written by Claude, on request. The side column listed every failure of the
+last 48 hours, including downloads marked failed on purpose (a release
+swapped for a smaller one, a dead torrent discarded) and failures already
+fixed by a later import. There was no way to clear them.
+
+- `app.py`: a failure is left out when it was "Manually marked as failed",
+  or when the same film, episode or album (matched by `movieId`,
+  `episodeId` or `albumId`) was imported after it.
+- `index.html`: a **Clear** button on the Failed section hides the failures
+  shown at that moment. The list of cleared ones is kept in the browser's
+  `localStorage` only, so the tracker stays read only; another browser or
+  phone still shows them. A new failure has a new key and appears again.
+
+Tested: against the live apps (the 7 entries listed then were all manual and
+are gone), with made-up history (a resolved film and a manual one dropped; a
+real failure, a failure after an older import, and a failed episode next to
+an imported one still shown), and in headless Chrome (Clear hides the
+section, it stays hidden after a reload, a new failure shows on its own).

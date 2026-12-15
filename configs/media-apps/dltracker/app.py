@@ -143,6 +143,10 @@ def collect():
     failures = []
     known_roots = set()
     seen_fail = set()
+    last_import = {}  # (app, film/episode/album) -> newest import date, to drop resolved failures
+
+    def subject(n, h):
+        return (n, label(n, h), h.get("movieId") or h.get("episodeId") or h.get("albumId"))
 
     for app in APPS:
         n = app["name"]
@@ -189,6 +193,7 @@ def collect():
             if h.get("date", "") < since:
                 continue
             if ev in ("downloadFolderImported", "trackFileImported"):
+                last_import.setdefault(subject(n, h), h.get("date", ""))
                 did = h.get("downloadId") or h.get("sourceTitle")
                 imp = imports.setdefault(did, {"app": n, "release": None, "what": label(n, h),
                                                "date": h.get("date"), "files": 0, "to": None,
@@ -206,6 +211,14 @@ def collect():
             elif ev in ("downloadFailed", "importFailed", "albumImportIncomplete"):
                 key = (n, h.get("downloadId") or h.get("sourceTitle"))
                 if key in seen_fail:
+                    continue
+                # Not worth showing: a failure someone marked by hand (a deliberate
+                # swap or discard), or one whose film/episode was imported since.
+                # History is newest first, so a later import has already been seen.
+                why = data.get("message") or data.get("reason") or ""
+                if why == "Manually marked as failed":
+                    continue
+                if last_import.get(subject(n, h), "") > h.get("date", ""):
                     continue
                 seen_fail.add(key)
                 failures.append({"app": n, "date": h.get("date"), "release": h.get("sourceTitle"),
