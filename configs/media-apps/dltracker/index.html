@@ -39,6 +39,8 @@ h1{font-family:var(--disp);font-weight:700;font-size:clamp(31px,6.4vw,56px);line
 .lede{margin-top:10px;color:var(--ink2);font-size:16px;max-width:62ch;font-variant-numeric:tabular-nums}
 .note{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;width:100%;margin-top:14px;padding:9px 0 9px 12px;border-left:4px solid var(--bad);font-size:14px}
 .note b{font-weight:650}
+.note.bad b{color:var(--bad)}
+.item.trouble .bar i{background:var(--bad)}
 .note span{color:var(--mute)}
 button.note:hover b{text-decoration:underline}
 
@@ -320,9 +322,11 @@ function groups(queue) {
     const have = Math.min(sz || Infinity, raw.have != null ? num(raw.have) : num(raw.copy_pct) * sz / 100);
     let g = m.get(key);
     if (!g) { g = { key, gk, b, app, what: str(raw.what || raw.release || "Unknown"), poster: raw.poster, members: [], size: 0, have: 0,
-      seeded: 0, eps: 0, seasons: new Set(), quals: new Set(), msgs: [], stages: new Set(), secs: 0 }; m.set(key, g); }
+      seeded: 0, eps: 0, seasons: new Set(), quals: new Set(), msgs: [], errs: [], stages: new Set(), secs: 0 }; m.set(key, g); }
     const msgs = (Array.isArray(raw.messages) ? raw.messages : []).map(str);
-    g.members.push({ release: str(raw.release), size: sz, have, seed: num(raw.seed_pct), stage, msgs, indexer: str(raw.indexer), added: raw.added });
+    const err = raw.error ? str(raw.error) : "";
+    g.members.push({ release: str(raw.release), size: sz, have, seed: num(raw.seed_pct), stage, msgs, err, indexer: str(raw.indexer), added: raw.added });
+    if (err && !g.errs.includes(err)) g.errs.push(err);
     g.size += sz; g.have += have; g.seeded += num(raw.seed_pct) * sz / 100; g.eps += num(raw.episodes) || 1;
     if (raw.season != null) g.seasons.add(num(raw.season));
     if (raw.quality) g.quals.add(str(raw.quality));
@@ -331,9 +335,11 @@ function groups(queue) {
     g.poster = g.poster || raw.poster;
   }
   const out = { seed: [], wait: [], copy: [], land: [] };
-  for (const g of m.values()) { g.trouble = g.stages.has("blocked") || g.stages.has("failed"); out[g.b].push(g); }
-  out.seed.sort((a, b) => b.seeded / (b.size || 1) - a.seeded / (a.size || 1));
-  out.copy.sort((a, b) => b.have / (b.size || 1) - a.have / (a.size || 1));
+  for (const g of m.values()) { g.error = g.errs.length > 0; g.trouble = g.error || g.stages.has("blocked") || g.stages.has("failed"); out[g.b].push(g); }
+  /* downloads with an error first in every stage */
+  out.seed.sort((a, b) => b.error - a.error || b.seeded / (b.size || 1) - a.seeded / (a.size || 1));
+  out.wait.sort((a, b) => b.error - a.error);
+  out.copy.sort((a, b) => b.error - a.error || b.have / (b.size || 1) - a.have / (a.size || 1));
   out.land.sort((a, b) => b.trouble - a.trouble);
   return out;
 }
@@ -371,7 +377,8 @@ function releases(e, g) {
     if (m.indexer) p.push("from " + m.indexer);
     if (m.added && ago(m.added)) p.push("grabbed " + ago(m.added));
     d.append(el("span", "", p.join(", ")));
-    for (const s of m.msgs) d.append(el("em", "", s));
+    if (m.err) d.append(el("em", "", "Error: " + m.err));
+    for (const s of m.msgs) if (s !== m.err) d.append(el("em", "", s));
     box.append(d);
   }
 }
@@ -388,6 +395,11 @@ function paintRow(e, g) {
     state = g.stages.has("failed") ? "Download failed" : g.stages.has("blocked") ? `${app} won't import this` :
       g.stages.has("importing") ? `${app} is importing it now` : `Copied. Waiting for ${app} to import`;
     if (g.trouble) why = g.msgs.slice(0, 3).join(" ");
+  }
+  /* a client error wins in every stage: say so, in red, with the reason */
+  if (g.error) {
+    state = g.b === "seed" ? "Error on the seedbox, not downloading" : g.b === "land" ? state : "Error reported by the download client";
+    why = g.errs.slice(0, 2).join(" · ");
   }
   set(r.n, n); set(r.of, of); set(r.state, state); set(r.why, why);
   e.classList.toggle("trouble", !!g.trouble);
@@ -431,6 +443,14 @@ function render() {
 
   const g = groups(d.queue), sum = a => a.reduce((x, i) => x + i.size, 0);
   const trouble = g.land.filter(x => x.trouble);
+  const errored = [...g.seed, ...g.wait, ...g.copy, ...g.land].filter(x => x.error);
+  if (errored.length) {
+    const first = errored[0], b = note(`${plural(errored.length, "download")} ${errored.length === 1 ? "reports" : "report"} an error.`,
+      [...new Set(errored.flatMap(x => x.errs))].slice(0, 2).join(" · "), true);
+    b.classList.add("bad");
+    b.addEventListener("click", () => { const e = document.querySelector(`[data-g="${CSS.escape(first.gk)}"]`); if (e) e.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "center" }); });
+    notes.append(b);
+  }
   if (trouble.length) { const b = note(`${plural(trouble.length, "download")} ${trouble.length === 1 ? "needs" : "need"} a look.`, "Copied to dune but not imported.", true);
     b.addEventListener("click", () => $("stop-land").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" })); notes.append(b); }
 

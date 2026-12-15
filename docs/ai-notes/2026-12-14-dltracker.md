@@ -144,3 +144,21 @@ pre-#246 shape without `poster`, `group`, `season` and `have`. No script
 ran from the hostile data and there was no sideways scroll on the phone.
 Not run: `kubectl kustomize ... | kubectl apply --dry-run=server`, since
 only `index.html` changed and the session has no cluster access.
+
+## Changed on 2026-12-14: client errors shown at every stage
+
+When the seedbox disk filled up, qBittorrent put every new torrent in an
+error state. Radarr reported "qBittorrent is reporting an error", but the
+page showed those downloads as ordinary 0% rows, because only import
+problems (blocked, failed) were treated as trouble.
+
+- `app.py`: each queue item gets `error`, the app's `errorMessage` when the
+  download client reports a problem (disk full, stalled, client error).
+  Normal states such as "downloading metadata" or "queued" are not errors.
+- `index.html`: an item with `error` is trouble in every stage: red state
+  ("Error on the seedbox, not downloading" on the seedbox), the reason under
+  it, a red bar, sorted first in its stage, and a red banner at the top
+  ("N downloads report an error") that scrolls to the first one.
+
+Note: qBittorrent does not restart errored torrents by itself once the cause
+is gone; they need Force resume in its web UI.

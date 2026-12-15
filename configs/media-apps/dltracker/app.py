@@ -98,6 +98,27 @@ def group_key(app, rec):
     return f"lidarr:{rec.get('albumId')}"
 
 
+# Client states that are normal, not errors.
+BENIGN = ("downloading metadata", "is queued", "queued", "paused")
+
+
+def client_error(rec):
+    """Error text if the download client or the app reports a problem with this download.
+
+    Radarr/Sonarr/Lidarr put the client's complaint in errorMessage and mark the
+    item warning/failed, e.g. "qBittorrent is reporting an error" (disk full),
+    "The download is stalled with no connections". Import problems are left to
+    the import stage (blocked/failed)."""
+    msg = (rec.get("errorMessage") or "").strip()
+    status = (rec.get("status") or "").lower()
+    tracked = (rec.get("trackedDownloadStatus") or "").lower()
+    if msg and not any(b in msg.lower() for b in BENIGN):
+        return msg
+    if status in ("failed", "warning") and tracked == "error":
+        return msg or "The download client reports an error"
+    return None
+
+
 def label(app, rec):
     """Human title: the film, series or album the release belongs to."""
     if app == "radarr" and rec.get("movie"):
@@ -151,6 +172,9 @@ def collect():
                         it["messages"].append(msg)
             if r.get("errorMessage") and r["errorMessage"] not in it["messages"]:
                 it["messages"].append(r["errorMessage"])
+            err = client_error(r)
+            if err and not it.get("error"):
+                it["error"] = err
 
         hist = api(app, "/history", pageSize=3000, sortKey="date", sortDirection="descending",
                    **inc).get("records", [])
