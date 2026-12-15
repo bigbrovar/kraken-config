@@ -97,7 +97,9 @@ spec:
               cpu: 20m
               memory: 48Mi
             limits:
-              cpu: 500m
+              # Each refresh parses the apps' JSON in a short burst; at 500m
+              # that burst was throttled (CPUThrottlingHigh).
+              cpu: 1000m
               memory: 192Mi
           # Ready once the first refresh has worked. Liveness only checks the
           # port: a restart would not fix an app that is down.

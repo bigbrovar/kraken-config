@@ -180,8 +180,12 @@ def collect():
             if err and not it.get("error"):
                 it["error"] = err
 
-        hist = api(app, "/history", pageSize=3000, sortKey="date", sortDirection="descending",
-                   **inc).get("records", [])
+        # Only the window used below (UNTRACKED_DAYS). The paged /history call
+        # fetched 3000 records with full series data each time (17 MB from
+        # Sonarr), which kept the pod at its CPU limit. /history/since returns
+        # oldest first; the loop below needs newest first.
+        hist = api(app, "/history/since", date=since_known, **inc)
+        hist = sorted(hist if isinstance(hist, list) else [], key=lambda h: (h.get("date", ""), h.get("id") or 0), reverse=True)
         for h in hist:
             if h.get("date", "") < since_known:
                 break
