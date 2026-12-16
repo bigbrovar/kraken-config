@@ -1,0 +1,130 @@
+---
+# Kora Web: a web client for Lyrion Music Server (github.com/bigbrovar/kora-web).
+#
+# The image is Caddy serving the built app and proxying the LMS paths
+# (/jsonrpc.js, /cometd, /music...) to LMS_URL, so the browser only ever talks
+# to kora.homelab.org.ng. No storage, no secrets: settings live in the browser.
+# LMS itself runs outside the cluster, on lxc-lms-server.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kora-web
+  namespace: media
+  labels:
+    app: kora-web
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: kora-web
+  template:
+    metadata:
+      labels:
+        app: kora-web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The image's nobody user: Caddy needs no root to listen on 8080.
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kora-web
+          # Built for amd64 and arm64 by the kora-web repo on every push to main.
+          image: ghcr.io/bigbrovar/kora-web:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The LMS web port. LMS on lxc-lms-server, found by LMS discovery.
+            - name: LMS_URL
+              value: http://172.42.0.19:9000
+          # /healthz is answered by Caddy itself, so it says nothing about LMS:
+          # an LMS outage shows in the app, it does not restart the pod.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # Caddy keeps its config and data under XDG_*_HOME=/tmp.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kora-web
+  namespace: media
+  labels:
+    app: kora-web
+spec:
+  type: ClusterIP
+  selector:
+    app: kora-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Home network only. pfSense and AdGuard resolve this name to the cluster's ingress.
+# Live updates are CometD long-polling: requests held open up to a minute.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kora-web
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    # DOUBLE-LOCK: Stop cert-manager from overwriting the secret
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - kora.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: kora.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kora-web
+                port:
+                  name: http
