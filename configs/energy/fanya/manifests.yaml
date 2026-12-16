@@ -56,7 +56,7 @@ spec:
           # what this file says, and merging a change to this line is what rolls the app
           # out. No pod restart by hand is needed. To roll out a new build, change this
           # tag to the "sha-" tag of the commit on Fanya's main.
-          image: ghcr.io/bigbrovar/fanya:sha-4e88079
+          image: ghcr.io/bigbrovar/fanya:sha-4c27088
           imagePullPolicy: Always
           ports:
             - name: http
