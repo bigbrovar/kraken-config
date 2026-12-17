@@ -42,7 +42,7 @@ spec:
           # what this file says, and merging a change to this line is what rolls the app
           # out. No pod restart by hand is needed. To roll out a new build, change this
           # tag to the "sha-" tag of the commit on kora-web's main.
-          image: ghcr.io/bigbrovar/kora-web:sha-4093aaa
+          image: ghcr.io/bigbrovar/kora-web:sha-4315c46
           imagePullPolicy: Always
           ports:
             - name: http
