@@ -1,0 +1,193 @@
+---
+# beets: tag clean-up for the music library (see docs/ai-notes/2026-12-17-beets.md).
+#
+# Nothing runs on a schedule: both CronJobs are suspended and only start by hand.
+#   1. Dry run (music read-only, changes the beets database only):
+#        kubectl create job -n media --from=cronjob/beets-dryrun beets-dryrun-$(date +%Y%m%d%H%M)
+#   2. Read the report in /data/report-<date>/ on the beets-data volume.
+#   3. Write the tags into the files:
+#        kubectl create job -n media --from=cronjob/beets-write beets-write-$(date +%Y%m%d%H%M)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: beets-data
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: beets-dryrun
+  namespace: media
+  labels:
+    app: beets
+spec:
+  suspend: true
+  schedule: "0 4 1 1 *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app: beets
+            beets-mode: dryrun
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          initContainers:
+            - name: install
+              image: python:3.13.18-slim-trixie
+              command: ["sh", "-c"]
+              args:
+                - pip install --no-cache-dir --root-user-action=ignore --target /opt/beets
+                  beets==2.14.1 pyacoustid==1.3.1 pylast==7.3.0 audioread
+              volumeMounts:
+                - name: opt
+                  mountPath: /opt/beets
+          containers:
+            - name: beets
+              image: python:3.13.18-slim-trixie
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  # fpcalc for audio fingerprints (chroma plugin).
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends libchromaprint-tools >/dev/null
+                  sh /beets/config/run.sh dryrun
+                  # The write job runs as uid 911.
+                  chmod -R a+rwX /data
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 512Mi
+                limits:
+                  cpu: "3"
+                  memory: 2Gi
+              volumeMounts:
+                - name: media
+                  mountPath: /media
+                  readOnly: true
+                - name: data
+                  mountPath: /data
+                - name: config
+                  mountPath: /beets/config
+                  readOnly: true
+                - name: plugins
+                  mountPath: /beets/plugins
+                  readOnly: true
+                - name: opt
+                  mountPath: /opt/beets
+          volumes:
+            - name: media
+              persistentVolumeClaim:
+                claimName: media-root-pvc
+                readOnly: true
+            - name: data
+              persistentVolumeClaim:
+                claimName: beets-data
+            - name: config
+              configMap:
+                name: beets-config
+            - name: plugins
+              configMap:
+                name: beets-plugins
+            - name: opt
+              emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: beets-write
+  namespace: media
+  labels:
+    app: beets
+spec:
+  suspend: true
+  schedule: "0 4 1 1 *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app: beets
+            beets-mode: write
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          initContainers:
+            - name: install
+              image: python:3.13.18-slim-trixie
+              command: ["sh", "-c"]
+              args:
+                - pip install --no-cache-dir --root-user-action=ignore --target /opt/beets
+                  beets==2.14.1 pyacoustid==1.3.1 pylast==7.3.0 audioread
+              volumeMounts:
+                - name: opt
+                  mountPath: /opt/beets
+          containers:
+            - name: beets
+              image: python:3.13.18-slim-trixie
+              command: ["sh", "/beets/config/run.sh", "write"]
+              # The music files belong to uid 911 (Lidarr and the other
+              # media apps), so the tags are written as that user.
+              securityContext:
+                runAsUser: 911
+                runAsGroup: 911
+                allowPrivilegeEscalation: false
+              env:
+                - name: HOME
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  cpu: "2"
+                  memory: 2Gi
+              volumeMounts:
+                - name: media
+                  mountPath: /media
+                - name: data
+                  mountPath: /data
+                - name: config
+                  mountPath: /beets/config
+                  readOnly: true
+                - name: plugins
+                  mountPath: /beets/plugins
+                  readOnly: true
+                - name: opt
+                  mountPath: /opt/beets
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: media
+              persistentVolumeClaim:
+                claimName: media-root-pvc
+            - name: data
+              persistentVolumeClaim:
+                claimName: beets-data
+            - name: config
+              configMap:
+                name: beets-config
+            - name: plugins
+              configMap:
+                name: beets-plugins
+            - name: opt
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
