@@ -95,6 +95,7 @@ class HomelabPlugin(BeetsPlugin):
         super().__init__()
         self.config.add({"rules": "/beets/config/rules.yaml"})
         self._rules = None
+        self._imported = None
         self.register_listener("import_task_created", self.before_matching)
         self.register_listener("import_task_choice", self.remember_distance)
 
@@ -108,8 +109,18 @@ class HomelabPlugin(BeetsPlugin):
     def before_matching(self, task, session):
         """Clean download junk from the tags before MusicBrainz matching, so
         "Ginger (320kbps)" is compared as "Ginger". Albums that are not
-        matched keep the cleaned values too."""
-        for it in getattr(task, "items", None) or []:
+        matched keep the cleaned values too.
+
+        Folders whose files are all in the database already are dropped, so
+        a restarted dry run goes on where it stopped. (beets' own
+        `incremental` records grouped albums by file but checks by folder,
+        so with `group_albums` it never skips anything.)"""
+        items = getattr(task, "items", None) or []
+        if self._imported is None:
+            self._imported = {it.path for it in session.lib.items()}
+        if items and all(it.path in self._imported for it in items):
+            return []
+        for it in items:
             it.title = clean(it.title) or it.title
             it.album = clean_album(it.album)
             if it.artist:
