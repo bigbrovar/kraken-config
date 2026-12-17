@@ -10,7 +10,7 @@ open. `AGENTS.md` in the fanya repo has the fuller story.
 
 ## What is here
 
-`manifests.yaml` holds four things, all in the `energy` namespace:
+`manifests.yaml` holds five things, all in the `energy` namespace:
 
 | Piece | What it is for |
 | --- | --- |
@@ -18,6 +18,7 @@ open. `AGENTS.md` in the fanya repo has the fuller story.
 | Service `fanya` | Gives the app a stable address inside the cluster, on port 80. |
 | Ingress `fanya` | Serves `fanya.homelab.org.ng` on the home network through Traefik, with the wildcard certificate. |
 | Job `fanya-load-daily` | Loads the daily weather log that ships in the image into InfluxDB, after every sync. |
+| CronJob `fanya-rollup-daily` | Every night at 00:30 Lagos time, adds the days since the last one in the daily log, built from the station's raw readings. Added 17 December 2026: before it, History stopped at 2026-12-03, where the import ends. |
 
 ## Why the `energy` namespace
 
@@ -30,7 +31,7 @@ go live without sealing a single new secret. It borrows these:
 | `telegraf-secrets` | `mqtt-username`, `mqtt-password` | Logging in to Mosquitto to read the weather topics. The Deye app borrows the same login. |
 | `rana-secrets` | `influx-token` | Reading InfluxDB. This is Rana's read-only token. |
 | `rana-secrets` | `turnstile-secret` | The human check in front of History. Fanya uses Rana's Turnstile widget. |
-| `influxdb-auth` | `admin-token` | The load Job only, to write the daily log. The rollup setup Job uses it the same way. |
+| `influxdb-auth` | `admin-token` | The load Job and the rollup CronJob, to write the daily log. The rollup setup Job uses it the same way. |
 
 Each of these should become Fanya's own when convenient. The admin token
 is the one most worth replacing, with a token that can write only to

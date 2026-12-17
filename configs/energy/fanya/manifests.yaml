@@ -56,7 +56,7 @@ spec:
           # what this file says, and merging a change to this line is what rolls the app
           # out. No pod restart by hand is needed. To roll out a new build, change this
           # tag to the "sha-" tag of the commit on Fanya's main.
-          image: ghcr.io/bigbrovar/fanya:sha-4c27088
+          image: ghcr.io/bigbrovar/fanya:sha-150e282
           imagePullPolicy: Always
           ports:
             - name: http
@@ -262,3 +262,72 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+---
+# Adds yesterday (and any day missed before it) to the daily log behind the
+# History page, from the station's raw readings. Without it History stops at
+# the last day of the Ecowitt import, 2026-12-03. See the fanya README,
+# "Adding each new day".
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fanya-rollup-daily
+  namespace: energy
+  labels:
+    app: fanya
+spec:
+  # 00:30 Lagos time: yesterday is over and its last readings are in.
+  schedule: "30 0 * * *"
+  timeZone: "Africa/Lagos"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: fanya
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rollup
+              image: ghcr.io/bigbrovar/fanya:sha-150e282
+              command: ["node", "tools/rollup_daily.js"]
+              env:
+                - name: INFLUX_URL
+                  value: http://influxdb.energy.svc.cluster.local:8086
+                - name: INFLUX_ORG
+                  value: homelab
+                - name: INFLUX_BUCKET
+                  value: solar
+                - name: INFLUX_DAILY_BUCKET
+                  value: solar_5m
+                - name: STATION_TZ
+                  value: Africa/Lagos
+                # Reads the raw bucket and writes the daily one, like the load
+                # Job. To be replaced by a token limited to those two buckets.
+                - name: INFLUX_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: influxdb-auth
+                      key: admin-token
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 48Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
