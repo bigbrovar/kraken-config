@@ -26,8 +26,16 @@ import requests
 import yaml
 from beets import plugins, ui
 from beets.plugins import BeetsPlugin
+from beets.util import extension
 from mediafile import MediaFile
 from unidecode import unidecode
+
+# beets gives files without an extension one, by asking ffprobe for the
+# format and then copying the file next to itself with the extension added.
+# That would write into the music shares during the import (and crash the
+# dry run, where they are read-only and ffprobe is missing). Files without
+# an extension stay as they are; beets skips them as unreadable.
+extension.fix_extension = lambda path, logger=None: path
 
 MB_API = "https://musicbrainz.org/ws/2/"
 MB_AGENT = "beets/2.14.1 ( https://beets.io/ )"
