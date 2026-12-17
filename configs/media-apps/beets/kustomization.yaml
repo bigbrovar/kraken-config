@@ -1,0 +1,24 @@
+---
+# The ConfigMaps are generated from the files here; their names carry a hash
+# of the content, so a Job started after a change uses the new files.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: media
+resources:
+  - manifests.yaml
+configMapGenerator:
+  - name: beets-config
+    files:
+      - config.yaml
+      - genres.txt
+      - rules.yaml
+      - run.sh
+    options:
+      labels:
+        app: beets
+  - name: beets-plugins
+    files:
+      - homelab.py
+    options:
+      labels:
+        app: beets

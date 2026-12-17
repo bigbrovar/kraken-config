@@ -1,0 +1,258 @@
+# beets configuration for the music library on dune (/media/Music, /media/Music-2).
+#
+# Tags only: files and folders are never copied, moved or renamed, so Lidarr,
+# LMS playlists and the backups keep their paths. The dry run imports into the
+# beets database without writing files (import.write: no); the write job then
+# writes exactly what the dry run decided (`beet write`).
+directory: /media/Music
+library: /data/library.db
+pluginpath:
+  - /beets/plugins
+plugins:
+  - musicbrainz
+  - chroma
+  - ftintitle
+  - lastgenre   # only its genre aliases and whitelist are used, see below
+  - zero
+  - homelab
+va_name: Various Artists
+threaded: yes
+
+import:
+  write: no
+  copy: no
+  move: no
+  quiet: yes
+  # Albums MusicBrainz does not recognise keep their own tags.
+  quiet_fallback: asis
+  incremental: yes
+  resume: yes
+  # A folder of loose singles splits by album tag instead of becoming one
+  # fake album.
+  group_albums: yes
+  duplicate_action: keep
+  log: /data/import.log
+
+# A match is applied without asking when its distance is below 0.20
+# (default 0.04). In a test on 41 albums, the right release scored 0.07 to
+# 0.23 (old tags with "feat." and rip junk, other editions), the wrong ones
+# (another artist's album of the same name) 0.7 and above. The report lists
+# every match with its distance, closest calls first.
+match:
+  strong_rec_thresh: 0.20
+
+chroma:
+  auto: yes
+
+# "Drake feat. 21 Savage" -> artist "Drake", title "... (feat. 21 Savage)".
+# It treats "and", "&" and "with" after the album artist as a guest too, so
+# the album-artist aliases in rules.yaml are applied only after it runs.
+ftintitle:
+  auto: no
+  drop: no
+  format: "(feat. {})"
+
+# Spam in the comment field ("Downloaded from ...", site names) is removed
+# when tags are written. Other comments stay.
+zero:
+  fields: comments
+  comments:
+    - '(?i).*(https?://|www\.|\.com|\.net|\.ng\b|download|ripped by|@[a-z0-9_]+).*'
+  update_database: yes
+
+# Genres: at most two per album, only from the house list in genres.txt.
+# Last.fm needs a paid key for tag lookups since 2026, so `beet lastgenre` is
+# not run. The homelab plugin takes MusicBrainz genres (album, then artist,
+# then the old tags) and maps them with the aliases and whitelist below, then
+# applies the per-artist and per-album rules (rules.yaml).
+lastgenre:
+  auto: no
+  source: album
+  count: 2
+  force: yes
+  keep_existing: no
+  canonical: no
+  prefer_specific: no
+  title_case: yes
+  whitelist: /beets/config/genres.txt
+  # Checked in order, first full match wins (case-insensitive).
+  aliases:
+    # Spam from download sites: dropped.
+    "":
+      - '.*(\.com|\.net|\.ng|\.org|www|@).*'
+      - '9ja ?jamz'
+      - '(no|unknown|other|misc|genre|general|none|default|music)( genre)?'
+    lo-fi:
+      - '.*lo[- ]?fi.*'
+      - 'chill ?hop'
+      - 'jazz ?hop'
+      - 'study( beats| music)?'
+    afrobeats:
+      - 'afro[- ]?beats'
+      - 'afro[- ]?pop'
+      - 'afro[- ]?fusion'
+      - 'afro[- ]?(soul|swing|r&b|rnb)'
+      - 'naija.*'
+      - 'nigerian?( pop| music| hip[- ]?hop| r&b)?'
+      - 'alt[eé]'
+      - 'african music'
+    afrobeat:
+      - 'afro[- ]?beat'
+      - 'afro[- ]?funk'
+    # Capitalised only to keep the YAML key distinct from the general
+    # "electronic" entry further down; the result is the same genre.
+    Electronic:
+      - 'afro[- ]?house'
+      - 'amapiano'
+      - 'gqom'
+    world:
+      - 'world.*'
+      - 'musiques? du monde'
+      - 'african?'
+      - 'ethnic'
+      - 'malian?'
+      - 'desert blues'
+      - 'highlife'
+      - 'j[uù]j[uù]'
+      - 'fuji'
+      - 'apala'
+      - 'soukous'
+      - 'mbalax'
+      - 'makossa'
+      - 'griot'
+      - 'traditional'
+    hip-hop:
+      - '.*hip[- ]?hop.*'
+      - '.*\brap\b.*'
+      - 'rap.*'
+      - 'trap'
+      - 'drill'
+      - 'grime'
+      - 'gangsta.*'
+      - 'boom ?bap'
+      - 'g-?funk'
+      - 'crunk'
+      - 'dirty south'
+      - '(east|west) coast'
+      - 'hyphy'
+    r&b/soul:
+      - 'r ?(&|n|and) ?b.*'
+      - 'rnb'
+      - 'rhythm (&|and) blues'
+      - '.*soul.*'
+      - 'new jack swing'
+      - 'motown'
+      - 'funk'
+      - 'quiet storm'
+    reggae/dancehall:
+      - 'reggae.*'
+      - 'roots reggae'
+      - 'dancehall'
+      - 'ragga.*'
+      - 'ska'
+      - 'dub'
+      - 'lovers rock'
+    soundtrack:
+      - '.*soundtrack.*'
+      - '.*score.*'
+      - 'film.*'
+      - 'movie.*'
+      - 'ost'
+      - '.*video game.*'
+      - 'game'
+      - 'musicals?'
+      - 'stage (&|and) screen'
+    classical:
+      - 'classical.*'
+      - '.*baroque.*'
+      - 'opera'
+      - 'orchestral'
+      - 'romantic'
+      - 'chamber music'
+      - 'modern classical'
+      - 'contemporary classical'
+    jazz:
+      - '.*jazz.*'
+      - 'bebop'
+      - 'swing'
+      - 'big band'
+    blues:
+      - '.*blues.*'
+    gospel:
+      - 'gospel.*'
+      - 'christian.*'
+      - 'worship'
+      - 'praise.*'
+      - 'ccm'
+      - 'choir'
+      - 'spirituals?'
+    country:
+      - 'country.*'
+      - 'americana'
+      - 'bluegrass'
+    spoken word:
+      - 'spoken.*'
+      - 'audio ?book'
+      - 'speech'
+      - 'comedy'
+      - 'podcast'
+    chill/ambient:
+      - 'ambient.*'
+      - 'chill.*'
+      - 'lounge'
+      - 'downtempo'
+      - 'new age'
+      - 'trip[- ]?hop'
+      - 'meditation'
+      - 'relax.*'
+      - 'psybient'
+      - 'easy listening'
+    electronic:
+      - 'electr.*'
+      - 'elettronica'
+      - '.*house.*'
+      - 'techno'
+      - '.*trance.*'
+      - 'edm'
+      - 'dance'
+      - 'eurodance'
+      - 'dubstep'
+      - 'drum (&|and|n) bass'
+      - 'big beat'
+      - 'breakbeat'
+      - 'idm'
+      - 'synth ?wave'
+      - 'club'
+    metal:
+      - '.*metal.*'
+      - 'thrash'
+      - 'hardcore'
+    alternative:
+      - 'alternati.*'
+      - 'alt\.? ?rock'
+      - '.*indie.*'
+      - 'britpop'
+      - '(post-)?grunge'
+      - 'emo'
+      - 'shoegaze'
+      - 'new wave'
+      - 'post-punk'
+    rock:
+      - '.*rock.*'
+      - '.*punk.*'
+    folk/singer-songwriter:
+      - 'folk.*'
+      - 'singer.*songwriter'
+      - 'acoustic'
+    pop:
+      - '.*pop.*'
+      - 'hot 100'
+      - 'hits'
+      - 'top 40'
+      - 'disco'
+      - 'retro'
+      - 'oldies'
+      - 'international'
+
+homelab:
+  rules: /beets/config/rules.yaml

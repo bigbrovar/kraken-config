@@ -1,0 +1,158 @@
+# House rules for the music library, applied by the homelab plugin
+# (plugins/homelab.py). Edit this file and run the dry run again.
+#
+# Names are matched loosely: case, accents, punctuation, "&"/"and" and a
+# leading "The" do not matter ("Asa" matches "Aṣa").
+
+# Genre by artist. The music decides the genre (Last.fm album tags), so an
+# album can carry two genres. These rules only correct what the tags get
+# wrong:
+#   - Afrobeat, Afrobeats and World: Last.fm and the old tags mix these
+#     three up, so for the artists below their genre replaces any of the
+#     three and comes first. A second, different genre (R&B/Soul, Hip-Hop)
+#     stays: crossovers are allowed.
+#   - Any other genre here comes first and is kept with one more from the
+#     tags.
+# On Various Artists albums the rule is applied per track, by track artist.
+artist_genres:
+  Afrobeat:
+    - Fela Kuti
+    - Fela Anikulapo Kuti
+    - Femi Kuti
+    - Seun Kuti
+    - Tony Allen
+    - Rocket Juice & the Moon
+  Afrobeats:
+    - Burna Boy
+    - Wizkid
+    - Davido
+    - Asake
+    - Fireboy DML
+    - CKay
+    - Wande Coal
+    - Timaya
+    - D'banj
+    - Dr SID
+    - M.I Abaga
+    - MI Abaga
+    - Ice Prince
+    - Maleek Berry
+    - Dammy Krane
+    - Durella
+    - eLDee
+    - Oritse Femi
+    - Sugarboy
+    - Olamide
+    - 9ice
+    - Sean Tizzle
+    - Falz
+    - Brymo
+    - illbliss
+    - Rema
+    - Tems
+    - Flavour
+    - Phyno
+    - BNXN
+    - Vanessa Mdee
+  World:
+    - Ali Farka Touré
+    - Baaba Maal
+    - Salif Keita
+    - Oumou Sangaré
+    - The Melanesian Brotherhood
+    - Senyawa
+    - Wukir Suryadi
+    - Rully Shabara
+  R&B/Soul:
+    - Aṣa
+  Jazz:
+    - Hugh Masekela
+    - Tony Allen & Hugh Masekela
+  Lo-Fi:
+    - eyeroze
+    - Oatmello
+    - Llusion
+    - Shiloh Dynasty
+    - prxz
+    - the.lazyb
+    - Sarcastic Sounds
+    - Kina
+    - Monty Datta
+    - Epifania
+    - itssvd
+    - Dontcry
+    - potsu
+    - Jinsang
+    - Idealism
+    - uChill
+
+# Genre by album: a regular expression matched against the album title and
+# the folder path. Used like an artist rule.
+album_genres:
+  Lo-Fi:
+    - '(?i)lo-?fi'
+    - '(?i)chill ?hop'
+    - '(?i)study session'
+    - '(?i)beats to (study|chill|relax)'
+
+# Album artist: the one name the library is grouped under. The track artist
+# keeps the full credit ("Femi Anikulapo Kuti and the Positive Force").
+albumartist_aliases:
+  Fela Kuti:
+    - Fela Anikulapo Kuti
+    - Fela Ransome-Kuti
+    - Fela Kuti With Ginger Baker
+    - Fela Kuti & Africa 70
+    - Fela Kuti and Africa 70
+  Femi Kuti:
+    - Femi Anikulapo Kuti
+    - Femi Anikulapo Kuti and the Positive Force
+    - Femi Kuti & The Positive Force
+  Seun Kuti:
+    - Seun Kuti & Fela's Egypt 80
+    - Seun Kuti & Egypt 80
+  Tony Allen:
+    - Tony Allen Plays With Afrika 70
+    - Tony Allen with Afrobeat 2000
+    - Tony Allen & Afrika 70
+  Baaba Maal:
+    - Baaba Maal & Mansour Seck
+  Bob Marley & The Wailers:
+    - Bob Marley and the Wailers
+
+# Both fields (track artist and album artist), for spellings the automatic
+# merge cannot catch. Names that differ only in case, hyphens, accents or
+# punctuation are merged without an entry here.
+artist_aliases:
+  Burna Boy:
+    - Burnaboy
+  Wizkid:
+    - Wiz Kid
+  D'banj:
+    - D’Banj
+  Dr SID:
+    - Dr.Sid
+    - Dr. SID
+  M.I Abaga:
+    - MI Abaga
+    - M.I
+
+# Not artists: filled from MusicBrainz or the audio fingerprint when the
+# album is recognised, otherwise listed in the report.
+placeholder_artists:
+  - No Artist
+  - '[no artist]'
+  - Unknown Artist
+  - N/A
+  - _
+  - Music
+  - remix
+  - PMEDIA
+  - Naijafamous.com
+
+# Various Artists spellings.
+various_artists:
+  - VA
+  - V.A.
+  - Various
+  - Various Artist

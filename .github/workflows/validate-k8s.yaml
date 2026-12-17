@@ -50,6 +50,7 @@ jobs:
             -schema-location "${SEALED_SCHEMA}" \
             -ignore-filename-pattern "Chart.yaml" \
             -ignore-filename-pattern "values.yaml" \
+            -ignore-filename-pattern "media-apps/beets/(config|rules)\.yaml" \
             configs/
 
       # CHECK 3: Security Scan
