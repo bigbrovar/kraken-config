@@ -94,6 +94,19 @@ album_genres:
     - '(?i)chill ?hop'
     - '(?i)study session'
     - '(?i)beats to (study|chill|relax)'
+  # Folder names say more than the (often missing) tags here.
+  Chill/Ambient:
+    - '(?i)armada chill'
+    - '(?i)chill ?out'
+    - '(?i)chill house'
+    - '(?i)chill hits'
+    - '(?i)\blounge\b'
+  Soundtrack:
+    - '(?i)\[soundtrack\]'
+    - '(?i)\bOST\b'
+    - '(?i)original (motion picture )?soundtrack'
+  Electronic:
+    - '(?i)beatport'
 
 # Album artist: the one name the library is grouped under. The track artist
 # keeps the full credit ("Femi Anikulapo Kuti and the Positive Force").

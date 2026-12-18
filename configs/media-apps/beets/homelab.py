@@ -502,6 +502,8 @@ class HomelabPlugin(BeetsPlugin):
                         it.get("mb_artistid") or ""))
                     it.store()
                 own = house(it["hl_mb_track_artist_tags"].split("; "))
+                # Then the track's own old genre, then the album's.
+                own = own or house([it.get("orig_genre", "")])
                 rule = self._rule(it.artist, paths=[it.album, path_str(it)])
                 genres = self._combine(rule, own or list(album.genres or []))
                 if genres != list(it.genres or []):
