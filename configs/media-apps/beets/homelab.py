@@ -90,6 +90,10 @@ def path_str(item):
     return os.fsdecode(item.path)
 
 
+class MBUnavailable(Exception):
+    """MusicBrainz stayed busy or unreachable for one request."""
+
+
 class HomelabPlugin(BeetsPlugin):
     def __init__(self):
         super().__init__()
@@ -283,8 +287,11 @@ class HomelabPlugin(BeetsPlugin):
     _artist_cache = None
 
     def _mb(self, path, **params):
+        """One MusicBrainz request. Busy answers (503) and network errors are
+        retried; when MusicBrainz stays unavailable, MBUnavailable is raised
+        so that nothing is recorded and the next run asks again."""
         params["fmt"] = "json"
-        for attempt in range(4):
+        for attempt in range(8):
             wait = self._last_request + 1.1 - time.time()
             if wait > 0:
                 time.sleep(wait)
@@ -298,10 +305,14 @@ class HomelabPlugin(BeetsPlugin):
                 continue
             if r.status_code == 200:
                 return r.json()
-            if r.status_code == 404:
+            if r.status_code in (400, 404):
                 return {}
-            time.sleep(5 * (attempt + 1))  # 503: rate limited
-        return {}
+            try:
+                after = float(r.headers.get("Retry-After", ""))
+            except ValueError:
+                after = 0
+            time.sleep(min(max(after, 2 * (attempt + 1)), 30))
+        raise MBUnavailable(path)
 
     @staticmethod
     def _votes(obj):
@@ -320,10 +331,12 @@ class HomelabPlugin(BeetsPlugin):
         if k not in self._artist_cache:
             obj = self._mb(f"artist/{mbid}", inc="genres+tags") if mbid else {}
             if not obj and name:
+                # Search results carry the artist's tags (genres are tags
+                # too), so no second request is needed.
                 found = self._mb("artist", query=f'artist:"{name}"', limit=3).get("artists", [])
                 best = [a for a in found if key(a.get("name")) == key(name) and a.get("score", 0) >= 90]
                 if best:
-                    obj = self._mb(f"artist/{best[0]['id']}", inc="genres+tags")
+                    obj = best[0]
             self._artist_cache[k] = self._votes(obj or {})
         return self._artist_cache[k]
 
@@ -344,6 +357,17 @@ class HomelabPlugin(BeetsPlugin):
 
         albums = list(lib.albums())
 
+        # Lookups that came back empty in an earlier run may have hit a busy
+        # MusicBrainz (before failures were kept apart): ask again once.
+        if not lib.albums("hl_mb_retried:1"):
+            for album in albums:
+                for k in ("hl_mb_rg_tags", "hl_mb_artist_tags"):
+                    if k in album and not album[k]:
+                        del album[k]
+                album["hl_mb_retried"] = 1
+                album.store()
+        unavailable = 0
+
         # Album-artist aliases ("Femi Anikulapo Kuti and the Positive Force"
         # -> "Femi Kuti"). Done here, after ftintitle, which would otherwise
         # read "and the Positive Force" as a guest and move it to the title.
@@ -355,49 +379,69 @@ class HomelabPlugin(BeetsPlugin):
                 album.store(inherit=True)
 
         for n, album in enumerate(albums, 1):
-            album_items = list(album.items())
             if n % 50 == 0:
                 ui.print_(f"homelab-genre: {n}/{len(albums)} albums")
+            try:
+                self._album_genre(album, house)
+            except MBUnavailable as e:
+                unavailable += 1
+                self._log.warning("musicbrainz unavailable ({}); {} left for the next run",
+                                  e, album.album)
+        if unavailable:
+            ui.print_(f"homelab-genre: {unavailable} albums left without genres "
+                      "(MusicBrainz unavailable); run the dry run again")
 
-            # 1. The album (release group), when known.
-            if "hl_mb_rg_tags" not in album:
-                rg = album.get("mb_releasegroupid") or ""
-                album["hl_mb_rg_tags"] = "; ".join(
-                    self._votes(self._mb(f"release-group/{rg}", inc="genres+tags"))) if rg else ""
-            found = house(album["hl_mb_rg_tags"].split("; "))
-            source = "album" if found else ""
+    def _album_genre(self, album, house):
+        """Genres for one album (and, on Various Artists albums, its tracks).
+        Raises MBUnavailable before storing anything when MusicBrainz is
+        unavailable."""
+        album_items = list(album.items())
 
-            # 2. The artist.
-            if not found and album.albumartist != "Various Artists":
-                if "hl_mb_artist_tags" not in album:
-                    album["hl_mb_artist_tags"] = "; ".join(
-                        self._artist_tags(album.albumartist, album.get("mb_albumartistid") or ""))
-                found = house(album["hl_mb_artist_tags"].split("; "))
-                source = "artist" if found else ""
+        # 1. The album (release group), when known.
+        if "hl_mb_rg_tags" not in album:
+            rg = album.get("mb_releasegroupid") or ""
+            album["hl_mb_rg_tags"] = "; ".join(
+                self._votes(self._mb(f"release-group/{rg}", inc="genres+tags"))) if rg else ""
+        found = house(album["hl_mb_rg_tags"].split("; "))
+        source = "album" if found else ""
 
-            # 3. The genres the files came with.
-            if not found:
-                orig = collections.Counter(g for it in album_items for g in house([it.get("orig_genre", "")]))
-                found = [g for g, _ in orig.most_common(2)]
-                source = "old tags" if found else "none"
+        # 2. The artist.
+        if not found and album.albumartist != "Various Artists":
+            if "hl_mb_artist_tags" not in album:
+                album["hl_mb_artist_tags"] = "; ".join(
+                    self._artist_tags(album.albumartist, album.get("mb_albumartistid") or ""))
+            found = house(album["hl_mb_artist_tags"].split("; "))
+            source = "artist" if found else ""
 
-            paths = [album.album] + [path_str(it) for it in album_items[:1]]
-            rule = self._rule(album.albumartist, paths=paths)
-            album.genres = self._combine(rule, found)
-            album["hl_genre_source"] = ("rule + " if rule else "") + source
-            album.store(inherit=True)
+        # 3. The genres the files came with.
+        if not found:
+            orig = collections.Counter(g for it in album_items for g in house([it.get("orig_genre", "")]))
+            found = [g for g, _ in orig.most_common(2)]
+            source = "old tags" if found else "none"
 
-            # Various Artists: genre per track, from the track artist.
-            if album.albumartist == "Various Artists":
-                for it in album_items:
-                    it.load()
-                    own = house(self._artist_tags(FEAT.sub("", it.artist or "").split(";")[0].strip(),
-                                                  it.get("mb_artistid") or ""))
-                    rule = self._rule(it.artist, paths=[it.album, path_str(it)])
-                    genres = self._combine(rule, own or list(album.genres or []))
-                    if genres != list(it.genres or []):
-                        it.genres = genres
-                        it.store()
+        paths = [album.album] + [path_str(it) for it in album_items[:1]]
+        rule = self._rule(album.albumartist, paths=paths)
+        album.genres = self._combine(rule, found)
+        album["hl_genre_source"] = ("rule + " if rule else "") + source
+        album.store(inherit=True)
+
+        # Various Artists: genre per track, from the track artist.
+        if album.albumartist == "Various Artists":
+            for it in album_items:
+                it.load()
+                # Own key: album fields such as hl_mb_artist_tags are
+                # copied onto the album's tracks.
+                if "hl_mb_track_artist_tags" not in it:
+                    it["hl_mb_track_artist_tags"] = "; ".join(self._artist_tags(
+                        FEAT.sub("", it.artist or "").split(";")[0].strip(),
+                        it.get("mb_artistid") or ""))
+                    it.store()
+                own = house(it["hl_mb_track_artist_tags"].split("; "))
+                rule = self._rule(it.artist, paths=[it.album, path_str(it)])
+                genres = self._combine(rule, own or list(album.genres or []))
+                if genres != list(it.genres or []):
+                    it.genres = genres
+                    it.store()
 
     # -------------------------------------------------------------- report
 
