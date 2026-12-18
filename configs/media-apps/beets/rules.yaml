@@ -156,3 +156,16 @@ various_artists:
   - V.A.
   - Various
   - Various Artist
+
+# Folders MusicBrainz matched to the wrong release (track order, remixes or
+# DJ mixes differ): they lose the match and keep the files' own tags,
+# cleaned. Regular expressions on the folder path.
+keep_file_tags:
+  - "/DJ Mixes/"
+  - "(?i)feeder.*polythene"
+  - "Groove Armada - Vertigo"
+  - "Imagine Dragons - Night Visions"
+  - "Chill Out Top 1000"
+  - "Relaxing & Chill House 2022"
+  - "NOW 100 Hits Forgotten 90s"
+  - "Alternative_114_Original_Hits"

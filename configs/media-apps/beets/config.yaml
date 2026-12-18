@@ -12,11 +12,17 @@ plugins:
   - musicbrainz
   - chroma
   - ftintitle
+  - mbsync      # refresh matched albums from MusicBrainz (run.sh)
   - lastgenre   # only its genre aliases and whitelist are used, see below
   - zero
   - homelab
 va_name: Various Artists
 threaded: yes
+# Artist names as printed on the release ("Mos Def" on Black on Both Sides),
+# not the artist's current MusicBrainz name ("Yasiin Bey").
+artist_credit: yes
+# Track numbers start at 1 on every disc of a multi-disc album.
+per_disc_numbering: yes
 
 import:
   write: no

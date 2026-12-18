@@ -30,6 +30,13 @@ from beets.util import extension
 from mediafile import MediaFile
 from unidecode import unidecode
 
+# ftintitle splits the artist at "feat.", "ft." and "featuring", but also at
+# "&", "and", "with", "vs" and "con", which breaks duos and band credits
+# ("Eric B. & Rakim" -> "Eric B." with "(feat. Eric B.)" in the title,
+# "Marvin Gaye with Tammi Terrell"). Only real guest credits move.
+_feat_tokens = plugins.feat_tokens
+plugins.feat_tokens = lambda for_artist=True, custom_words=None: _feat_tokens(False, custom_words)
+
 # beets gives files without an extension one, by asking ffprobe for the
 # format and then copying the file next to itself with the extension added.
 # That would write into the music shares during the import (and crash the
@@ -38,6 +45,8 @@ from unidecode import unidecode
 extension.fix_extension = lambda path, logger=None: path
 
 MB_API = "https://musicbrainz.org/ws/2/"
+# Several album artists in one field: "A; B" or "A / B / Label".
+SEP = re.compile(r";|\s/\s")
 MB_AGENT = "beets/2.14.1 ( https://beets.io/ )"
 AFRO = {"Afrobeat", "Afrobeats", "World"}
 FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring)\s+.*$", re.IGNORECASE)
@@ -90,6 +99,16 @@ def path_str(item):
     return os.fsdecode(item.path)
 
 
+def clean_item(it):
+    """Download junk out of title, album and artists (before matching)."""
+    it.title = clean(it.title) or it.title
+    it.album = clean_album(it.album)
+    if it.artist:
+        it.artist = clean(it.artist) or it.artist
+    if it.albumartist:
+        it.albumartist = clean(it.albumartist) or it.albumartist
+
+
 class MBUnavailable(Exception):
     """MusicBrainz stayed busy or unreachable for one request."""
 
@@ -125,12 +144,7 @@ class HomelabPlugin(BeetsPlugin):
         if items and all(it.path in self._imported for it in items):
             return []
         for it in items:
-            it.title = clean(it.title) or it.title
-            it.album = clean_album(it.album)
-            if it.artist:
-                it.artist = clean(it.artist) or it.artist
-            if it.albumartist:
-                it.albumartist = clean(it.albumartist) or it.albumartist
+            clean_item(it)
         return [task]
 
     @property
@@ -145,12 +159,14 @@ class HomelabPlugin(BeetsPlugin):
                 "artist": {key(n): c for c, names in r["artist_aliases"].items() for n in names},
                 "placeholder": {key(n) for n in r["placeholder_artists"]},
                 "va": {key(n) for n in r["various_artists"]} | {key("Various Artists")},
+                "keep": [re.compile(p) for p in r.get("keep_file_tags") or []],
             }
         return self._rules
 
     def commands(self):
         cmds = []
         for name, func, helptext in (
+            ("homelab-reset", self.reset, "re-read unmatched albums from their files"),
             ("homelab-prep", self.prep, "album artists, spellings, titles, singles"),
             ("homelab-genre", self.genre, "apply the house genre rules"),
             ("homelab-report", self.report, "write CSV reports: homelab-report DIR"),
@@ -159,6 +175,47 @@ class HomelabPlugin(BeetsPlugin):
             c.func = func
             cmds.append(c)
         return cmds
+
+    # --------------------------------------------------------------- reset
+
+    def reset(self, lib, opts, args):
+        """Start the house rules again from the files: albums MusicBrainz did
+        not match are read again from their files and cleaned as on import,
+        so a changed rule applies to the original tags, not to the result of
+        the last run. Matched albums are refreshed by `beet mbsync`. Folders
+        in keep_file_tags (wrong matches) lose their match and keep the
+        files' tags."""
+        keep = self.rules["keep"]
+        n_read = n_unmatched = 0
+        for album in lib.albums():
+            album_items = list(album.items())
+            if not album_items:
+                continue
+            folder = os.path.dirname(path_str(album_items[0]))
+            wrong = any(p.search(folder) for p in keep)
+            if is_matched(album) and not wrong:
+                continue
+            for it in album_items:
+                it.read()
+                clean_item(it)
+                if wrong:
+                    it["data_source"] = ""
+                it.store()
+                n_read += 1
+            first = album_items[0]
+            for k in ("album", "albumartist", "albumartists", "year", "albumtype",
+                      "comp", "mb_albumid", "mb_releasegroupid", "mb_albumartistid"):
+                if k in first:
+                    album[k] = first[k]
+            if wrong:
+                n_unmatched += 1
+                album["data_source"] = ""
+                for k in ("hl_mb_rg_tags", "hl_mb_artist_tags", "hl_match_distance"):
+                    if k in album:
+                        del album[k]
+            album.store()
+        ui.print_(f"homelab-reset: {n_read} tracks read from their files, "
+                  f"{n_unmatched} wrongly matched albums unmatched")
 
     # ---------------------------------------------------------------- prep
 
@@ -218,13 +275,13 @@ class HomelabPlugin(BeetsPlugin):
             # 3. Album artist: no "feat.", one name, Various Artists spelled
             #    one way, aliases for band credits.
             aa = FEAT.sub("", (album.albumartist or "").translate(PUNCT)).strip()
-            aa = aa.split(";")[0].strip()
+            aa = SEP.split(aa)[0].strip()
             if not aa or key(aa) in r["placeholder"] or SITE_ONLY.fullmatch(aa):
                 names = collections.Counter(
                     FEAT.sub("", it.artist).strip() for it in album_items if it.artist
                 )
                 top, n = names.most_common(1)[0] if names else ("", 0)
-                top = top.split(";")[0].strip()
+                top = SEP.split(top)[0].strip()
                 ok = n >= 0.6 * len(album_items) and key(top) not in r["placeholder"] and not SITE_ONLY.fullmatch(top)
                 aa = top if ok else "Various Artists"
             if key(aa) in r["va"]:
