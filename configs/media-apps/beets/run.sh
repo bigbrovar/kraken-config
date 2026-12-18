@@ -18,6 +18,15 @@ dryrun)
   # Album folders in both music shares. `incremental` skips folders a
   # previous run already imported, so an interrupted run can be restarted.
   beet import /media/Music /media/Music-2
+  # The house rules start from the original tags every run: unmatched
+  # albums are read again from their files, matched ones are refreshed
+  # from MusicBrainz once per change of the matching settings (MBSYNC).
+  beet homelab-reset
+  MBSYNC=2  # artist_credit, per_disc_numbering
+  if [ "$(cat /data/.mbsync 2>/dev/null)" != "$MBSYNC" ]; then
+    beet mbsync -W -M data_source:MusicBrainz
+    echo "$MBSYNC" > /data/.mbsync
+  fi
   beet homelab-prep
   beet ftintitle
   beet homelab-genre
