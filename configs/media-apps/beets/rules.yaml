@@ -136,6 +136,21 @@ artist_aliases:
   M.I Abaga:
     - MI Abaga
     - M.I
+  # The name the artist goes by now, also on albums released under an
+  # older name (requested: artists keep their popular names).
+  Jeezy:
+    - Young Jeezy
+  Cordae:
+    - YBN Cordae
+  Jaden:
+    - Jaden Smith
+  Santana:
+    - Carlos Santana
+  MARINA:
+    - Marina and the Diamonds
+    - Marina & the Diamonds
+  Louisa:
+    - Louisa Johnson
 
 # Not artists: filled from MusicBrainz or the audio fingerprint when the
 # album is recognised, otherwise listed in the report.

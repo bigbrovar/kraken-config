@@ -434,6 +434,14 @@ class HomelabPlugin(BeetsPlugin):
                 album.albumartist = aa
                 album.albumartists = [aa]
                 album.store(inherit=True)
+        # Track-artist aliases again: ftintitle has just turned
+        # "Young Jeezy feat. Akon" into "Young Jeezy".
+        for it in lib.items():
+            ar = self.rules["artist"].get(key(it.artist))
+            if ar and ar != it.artist:
+                it.artist = ar
+                it.artists = [ar]
+                it.store()
 
         for n, album in enumerate(albums, 1):
             if n % 50 == 0:
