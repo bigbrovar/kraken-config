@@ -45,6 +45,8 @@ plugins.feat_tokens = lambda for_artist=True, custom_words=None: _feat_tokens(Fa
 extension.fix_extension = lambda path, logger=None: path
 
 MB_API = "https://musicbrainz.org/ws/2/"
+# Joint credits: "A & B", "A and B", "A, B", "A with B", "A x B", "A vs. B".
+COLLAB = re.compile(r"\s+(?:&|and|with|x|vs\.?|feat\.?|ft\.?)\s+|,\s*|\s+/\s+", re.IGNORECASE)
 # Several album artists in one field: "A; B" or "A / B / Label".
 SEP = re.compile(r";|\s/\s")
 MB_AGENT = "beets/2.14.1 ( https://beets.io/ )"
@@ -186,7 +188,12 @@ class HomelabPlugin(BeetsPlugin):
         in keep_file_tags (wrong matches) lose their match and keep the
         files' tags."""
         keep = self.rules["keep"]
-        n_read = n_unmatched = 0
+        n_read = n_unmatched = n_gone = 0
+        # Files moved or deleted outside beets leave the database.
+        for it in list(lib.items()):
+            if not os.path.exists(it.path):
+                it.remove(delete=False, with_album=True)
+                n_gone += 1
         for album in lib.albums():
             album_items = list(album.items())
             if not album_items:
@@ -214,7 +221,8 @@ class HomelabPlugin(BeetsPlugin):
                     if k in album:
                         del album[k]
             album.store()
-        ui.print_(f"homelab-reset: {n_read} tracks read from their files, "
+        ui.print_(f"homelab-reset: {n_gone} missing files removed from the database, "
+                  f"{n_read} tracks read from their files, "
                   f"{n_unmatched} wrongly matched albums unmatched")
 
     # ---------------------------------------------------------------- prep
@@ -394,7 +402,15 @@ class HomelabPlugin(BeetsPlugin):
                 best = [a for a in found if key(a.get("name")) == key(name) and a.get("score", 0) >= 90]
                 if best:
                     obj = best[0]
-            self._artist_cache[k] = self._votes(obj or {})
+            votes = self._votes(obj or {})
+            # A joint credit ("Hans Zimmer and John Powell", "Carbon Based
+            # Lifeforms & Solar Fields") is no artist of its own: then the
+            # first name in it.
+            if not votes and name and not mbid:
+                first = COLLAB.split(name, maxsplit=1)[0].strip()
+                if first and key(first) != key(name):
+                    votes = self._artist_tags(first)
+            self._artist_cache[k] = votes
         return self._artist_cache[k]
 
     def genre(self, lib, opts, args):
@@ -416,13 +432,19 @@ class HomelabPlugin(BeetsPlugin):
 
         # Lookups that came back empty in an earlier run may have hit a busy
         # MusicBrainz (before failures were kept apart): ask again once.
-        if not lib.albums("hl_mb_retried:1"):
+        # Version 2: again after joint credits learned to fall back to the
+        # first artist; track lookups on Various Artists albums too.
+        if not lib.albums("hl_mb_retried:2"):
             for album in albums:
                 for k in ("hl_mb_rg_tags", "hl_mb_artist_tags"):
                     if k in album and not album[k]:
                         del album[k]
-                album["hl_mb_retried"] = 1
+                album["hl_mb_retried"] = 2
                 album.store()
+            for it in lib.items():
+                if it._values_flex.get("hl_mb_track_artist_tags") == "":
+                    del it["hl_mb_track_artist_tags"]
+                    it.store()
         unavailable = 0
 
         # Album-artist aliases ("Femi Anikulapo Kuti and the Positive Force"
