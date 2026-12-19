@@ -324,7 +324,12 @@ class HomelabPlugin(BeetsPlugin):
     def _rule(self, *names, paths=()):
         r = self.rules
         for n in names:
-            g = r["artist_genre"].get(key(FEAT.sub("", n or "")))
+            n = FEAT.sub("", n or "")
+            # The full credit first ("Tony Allen & Hugh Masekela" -> Jazz),
+            # then its first artist ("Ali Farka Touré with Ry Cooder" ->
+            # Ali Farka Touré -> World).
+            g = r["artist_genre"].get(key(n)) or r["artist_genre"].get(
+                key(COLLAB.split(n, maxsplit=1)[0]))
             if g:
                 return g
         for text in paths:
