@@ -105,6 +105,7 @@ album_genres:
     - '(?i)\[soundtrack\]'
     - '(?i)\bOST\b'
     - '(?i)original (motion picture )?soundtrack'
+    - '(?i)\bscore\b'   # "The Rock Complete Score", "The Road To El Dorado/Score"
   Electronic:
     - '(?i)beatport'
 
