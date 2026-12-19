@@ -16,7 +16,7 @@ spec:
   source:
     repoURL: https://traefik.github.io/charts
     chart: traefik
-    targetRevision: 42.4.1
+    targetRevision: 42.4.3
     helm:
       valuesObject:
         deployment:
