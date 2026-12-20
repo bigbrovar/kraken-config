@@ -100,7 +100,9 @@ spec:
               # Each refresh parses the apps' JSON in a short burst; at 500m
               # that burst was throttled (CPUThrottlingHigh).
               cpu: 1000m
-              memory: 192Mi
+              # 192Mi was OOMKilled once Lidarr held ~180 artists and a
+              # large history (2026-12-20).
+              memory: 512Mi
           # Ready once the first refresh has worked. Liveness only checks the
           # port: a restart would not fix an app that is down.
           readinessProbe:
