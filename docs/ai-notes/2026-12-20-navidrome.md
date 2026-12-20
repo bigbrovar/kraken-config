@@ -34,6 +34,32 @@ the player for the Squeezebox and Volumio rooms.
 - **Prefers the x86 nodes**, as Lidarr does, because the first scan of ~21k
   tracks is much slower on a Pi 4.
 
+## Outside this repo
+
+- **DNS:** `navidrome: 172.42.1.10` in infra-ansible `adguard_local_names`
+  (infra-ansible PR #102). Applied to adguard-1 on merge, and to centauri
+  with only the `adguard` role (the full `playbooks/centauri.yml` also had
+  unrelated Frigate, Alloy and Hermes changes waiting, left for the owner).
+- **Monitoring:** blackbox check on `https://navidrome.homelab.org.ng/ping`
+  in infra-ansible `inventory/group_vars/monitoring/targets.yml` (PR #103).
+  The status page reads that list, so Navidrome appears there too.
+- **pfSense:** not added. Networks still on pfSense DNS (IOT, TRUSTED,
+  MGMT) cannot resolve the name until it is added as an alias on the
+  `argocd` host override and logged in infra-network
+  `docs/network-state.md`. `ombi` and `downloads` are missing there too.
+
+## Tested (2026-12-20)
+
+- Pod ready on the first rollout; the first scan imported folders with no
+  errors in the log.
+- Through Traefik: `/app/` and `/ping` answer 200.
+- Both AdGuard servers (172.42.0.52, 172.42.0.13) answer 172.42.1.10.
+
+## Not verified
+
+- The web UI first-run steps below (they need the owner's account).
+- A Subsonic client login.
+
 ## After the first sync
 
 1. Open `https://navidrome.homelab.org.ng` and create the admin account
