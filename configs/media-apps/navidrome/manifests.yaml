@@ -1,0 +1,179 @@
+---
+# Navidrome: a Subsonic / OpenSubsonic music server for phone and desktop
+# apps (Symfonium, Substreamer, Feishin, Amperfy...). LMS stays the player
+# for the Squeezebox / Volumio rooms; Navidrome reads the same music folders
+# read-only. Home network only: no Cloudflare tunnel route.
+# See docs/ai-notes/2026-12-20-navidrome.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: navidrome-data
+  namespace: media
+  labels:
+    app: navidrome
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      # SQLite database, artwork and transcoding cache for ~21k tracks.
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: navidrome
+  namespace: media
+  labels:
+    app: navidrome
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: navidrome
+  template:
+    metadata:
+      labels:
+        app: navidrome
+    spec:
+      # The library scan is much faster on the x86 nodes than on a Pi 4.
+      # Preferred, not required, as for Lidarr.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: [amd64]
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+      containers:
+        - name: navidrome
+          # 0.65.0 (2026-11-29) is the current release and fixes ten security
+          # advisories. navidrome/navidrome is the official Docker Hub home.
+          image: navidrome/navidrome:0.65.0
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: TZ
+              value: "Africa/Lagos"
+            - name: ND_MUSICFOLDER
+              value: "/music"
+            - name: ND_DATAFOLDER
+              value: "/data"
+            # NFS sends no change events, so scan on a schedule. Hourly picks
+            # up new Lidarr imports and beets tag changes.
+            - name: ND_SCANNER_SCHEDULE
+              value: "@every 1h"
+            - name: ND_LOGLEVEL
+              value: "info"
+            # No anonymous usage reports.
+            - name: ND_ENABLEINSIGHTSCOLLECTOR
+              value: "false"
+            # Album and artist info from Deezer and ListenBrainz (the 0.65
+            # default). Each user links their own ListenBrainz token in the UI.
+            - name: ND_AGENTS
+              value: "deezer,listenbrainz"
+          ports:
+            - containerPort: 4533
+              name: http
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: media
+              mountPath: /music
+              subPath: Music
+              readOnly: true
+            # Second library: add it once in Settings > Libraries as
+            # /music-2 (Navidrome supports several libraries since 0.58).
+            - name: media
+              mountPath: /music-2
+              subPath: Music-2
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: navidrome-data
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-root-pvc
+            readOnly: true
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: navidrome
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: navidrome
+  ports:
+    - name: http
+      port: 4533
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: navidrome
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - navidrome.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: navidrome.homelab.org.ng
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: navidrome
+                port:
+                  name: http
