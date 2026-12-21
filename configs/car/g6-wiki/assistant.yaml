@@ -23,6 +23,9 @@ metadata:
   namespace: car
   labels:
     app: g6-assistant
+  annotations:
+    # Reloader restarts the pod when the key's secret is created or changed (the key is read at start-up).
+    secret.reloader.stakater.com/reload: "g6-assistant"
 spec:
   replicas: 1
   strategy:

@@ -1,0 +1,19 @@
+{
+  "kind": "SealedSecret",
+  "apiVersion": "bitnami.com/v1alpha1",
+  "metadata": {
+    "name": "g6-assistant",
+    "namespace": "car"
+  },
+  "spec": {
+    "template": {
+      "metadata": {
+        "name": "g6-assistant",
+        "namespace": "car"
+      }
+    },
+    "encryptedData": {
+      "openrouter-key": "AgBzSD1n4dBpaERDGsnU4v5NtD008uSjnBazi/9nu8sPjjg9vHSKJpOjDX/rvlDSlhhVmoGTp5VcnFjWc6Rx6uO/VouwOqYmJcc/5WriY9JGNL79mlCksuR7kdnxR813HkQIWk4q+I857SOBeQdx01B7mQ7z1KHh4pS3V6Sjc1xSI72FFAqTxh7B1FgmZImPfnOVcbrzbSH/8ldSHP+uhWlcqFlW8Q7HmhbQ/HdTOQqeEHO/ojcRE7bM1y9tYd1gXVETgIF9Bqx+scErAnhm5gXGhpASVFdAp5EeElfYOO8A/jkSjaYbxkjIMWpPKTOXgq0rXRuOZ6vvmM2Dp25EfIyfWFppEiV5cIJeEtGTHByWcuYmPjJV8TnDsgm8u+2BQ245br7XsJ0StUYK/uYMLVHDSg/vg2J4+eTarQu9f0y17mId9WWKyI3vgTdIx0/2bZLkBCQToJc7Zm1G93iV1aXSApehwNNymBKtQ9Tcpvcaixy6RloGb1A0SgN5D9sO1CYsG2wUO1sAHRYY0TiwBKlAHxzZBDeSAygoA0IUUy5OHO7ud6ASWFrKw+wYgPSqpsZS1bZn0qRaL7hf3kHth4k8kxiiRE03I27yjYMVc+JAepH2sIFH4It6/CsurGCDAMfOfjE21rFFlVCQfaDQ72CjvqrBmr2Xa9AKs0uMREoy+C/n+Wl51ls0x2WUtWEGbMaOfDzl+Cl0EINFjkZgbprazbW3+e4WRuhLE9xcLHzeyG97W7kw7AGhFmu24UofDGUCzxNB4nUEEkYrCHHisCf+4IInRSsc9sS2PQ=="
+    }
+  }
+}
