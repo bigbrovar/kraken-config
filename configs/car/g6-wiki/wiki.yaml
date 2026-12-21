@@ -1,0 +1,131 @@
+---
+# The wiki itself: Caddy serving the current release's site/ folder from dune, read-only.
+# A new release appears as soon as publish.py moves the `current` link; nothing restarts.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: g6-wiki-caddy
+  namespace: car
+data:
+  Caddyfile: |
+    {
+      admin off
+      auto_https off
+    }
+    :8080 {
+      respond /healthz 200
+      root * /mnt/car/g6/current/site
+      encode gzip
+      file_server
+      handle_errors {
+        @404 expression {err.status_code} == 404
+        rewrite @404 /404.html
+        file_server
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g6-wiki
+  namespace: car
+  labels:
+    app: g6-wiki
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: g6-wiki
+  template:
+    metadata:
+      labels:
+        app: g6-wiki
+      annotations:
+        # Raise to restart the pod after changing the Caddyfile above.
+        g6-wiki/caddyfile-version: "1"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caddy
+          # Official multi-arch image (amd64 and arm64), pinned.
+          image: caddy:2.11.9-alpine
+          args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: XDG_CONFIG_HOME
+              value: /tmp
+            - name: XDG_DATA_HOME
+              value: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: store
+              mountPath: /mnt/car
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: caddyfile
+          configMap:
+            name: g6-wiki-caddy
+        - name: store
+          persistentVolumeClaim:
+            claimName: car-root-pvc
+            readOnly: true
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: g6-wiki
+  namespace: car
+  labels:
+    app: g6-wiki
+spec:
+  type: ClusterIP
+  selector:
+    app: g6-wiki
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,38 @@
+---
+# Home network only: no Cloudflare Tunnel, no public name. pfSense and AdGuard resolve g6.homelab.org.ng to the
+# cluster's ingress. /api goes to the assistant (answers stream as server-sent events), everything else to the wiki.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: g6-wiki
+  namespace: car
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-security-headers@kubernetescrd
+    # DOUBLE-LOCK: Stop cert-manager from overwriting the reflected wildcard secret
+    cert-manager.io/issuer: "null"
+    cert-manager.io/cluster-issuer: "null"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - g6.homelab.org.ng
+      secretName: wildcard-homelab-tls
+  rules:
+    - host: g6.homelab.org.ng
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: g6-assistant
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: g6-wiki
+                port:
+                  name: http
