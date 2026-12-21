@@ -1,0 +1,32 @@
+---
+# G6 workshop wiki and its assistant (bigbrovar/xpeng-g6-wiki), home network only.
+# Needs the dune NFS share 10 (/mnt/Dune/car) and, for the assistant, the SealedSecret g6-assistant.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: g6-wiki
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "50"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/bigbrovar/kraken-config.git'
+    targetRevision: HEAD
+    path: configs/car/g6-wiki
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: car
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        maxDuration: 3m

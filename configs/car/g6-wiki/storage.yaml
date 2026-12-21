@@ -1,0 +1,91 @@
+---
+# Storage on dune (TrueNAS), NFS share 10: /mnt/Dune/car, exported to the kraken nodes and flosspad only, root squashed.
+# See infra-ansible docs/dune-truenas.md ("The car dataset"). Daily snapshots, kept 30 days.
+#
+#   /mnt/Dune/car/g6/current     -> releases/<date>-<sha>/   (site/ for Caddy, app/ for the assistant)
+#   /mnt/Dune/car/g6/notes-inbox                             owner notes saved by the assistant (writable)
+#
+# Releases are written from flosspad by the wiki repo's pipeline/publish.py, which moves the `current` link.
+# The wiki and the assistant read the store READ-ONLY; only the notes inbox is writable, and only by the assistant.
+
+# 1. The whole store, read-only.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: truenas-car-pv
+  labels:
+    storage: truenas
+    type: nfs
+    purpose: car-store
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  volumeMode: Filesystem
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - tcp
+    # No "ro" here: the assistant mounts the same export read-write on the same node, and the Linux NFS client shares
+    # one connection per export, so mixed ro/rw options clash. Read-only is enforced by the pods' readOnly mounts.
+  nfs:
+    server: 172.42.0.2
+    path: /mnt/Dune/car
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-root-pvc
+  namespace: car
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: truenas-car-pv
+  resources:
+    requests:
+      storage: 100Gi
+---
+# 2. The same dataset, writable, for the assistant's notes inbox only. dune runs TrueNAS CORE (FreeBSD), whose NFS
+#    server does not let clients mount a sub-folder of an export, so this mounts the dataset and the assistant pod sees
+#    only g6/notes-inbox through a subPath (see assistant.yaml). Files are owned by uid 1000, like the rest of the dataset.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: truenas-car-rw-pv
+  labels:
+    storage: truenas
+    type: nfs
+    purpose: car-notes
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  volumeMode: Filesystem
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - tcp
+  nfs:
+    server: 172.42.0.2
+    path: /mnt/Dune/car
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-rw-pvc
+  namespace: car
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: truenas-car-rw-pv
+  resources:
+    requests:
+      storage: 1Gi

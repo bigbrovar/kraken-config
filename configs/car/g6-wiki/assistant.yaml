@@ -1,0 +1,134 @@
+---
+# The wiki's assistant (the "Ask" panel): answers questions from the wiki's knowledge base using a language model.
+#
+#   browser --/api/chat--> g6-assistant --https--> OpenRouter (default model: DeepSeek V4.1 Flash)
+#
+# The program is not baked into an image: a stock pinned Python image runs the assistant from the current release on
+# dune (app/assistant/server.py, standard library only). When publish.py moves the `current` link, the assistant
+# notices within a minute and restarts itself in place on the new release (G6_RELEASE_LINK).
+#
+# What leaves the house per question (owner decision Q12, 2026-12-21): the retrieved wiki excerpts, any attached photos
+# and the chat, to OpenRouter and the provider hosting the model. Nothing else.
+#
+# Secret: SealedSecret "g6-assistant" in configs/sealed-secrets/ (key openrouter-key). Until it exists the pod still
+# runs and the panel answers "No OpenRouter key".
+#
+# Writes: owner notes ("save note") go to the notes inbox on dune, the only writable mount.
+#
+# To see what it did:  kubectl logs -n car deploy/g6-assistant
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g6-assistant
+  namespace: car
+  labels:
+    app: g6-assistant
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: g6-assistant
+  template:
+    metadata:
+      labels:
+        app: g6-assistant
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # uid 1000 owns the dataset on dune (bigbrovar on flosspad), so notes are written as the owner.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: assistant
+          # Official multi-arch image (amd64 and arm64), pinned.
+          image: python:3.14.11-slim
+          # -I isolated (ignores PYTHON* variables and the working directory), -u unbuffered logs, -B no .pyc on read-only mounts
+          command: ["python", "-I", "-u", "-B", "/mnt/car/g6/current/app/assistant/server.py", "--host", "0.0.0.0", "--port", "8787"]
+          ports:
+            - name: http
+              containerPort: 8787
+          env:
+            - name: G6_BACKEND
+              value: openrouter:deepseek/deepseek-v4.1-flash-1214
+            - name: G6_RELEASE_LINK
+              value: /mnt/car/g6/current
+            - name: G6_DIST
+              value: /mnt/car/g6/current/site
+            - name: G6_NOTES_INBOX
+              value: /mnt/notes
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: g6-assistant
+                  key: openrouter-key
+                  optional: true
+            - name: HOME
+              value: /tmp
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: store
+              mountPath: /mnt/car
+              readOnly: true
+            - name: notes
+              mountPath: /mnt/notes
+              subPath: g6/notes-inbox
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: store
+          persistentVolumeClaim:
+            claimName: car-root-pvc
+            readOnly: true
+        - name: notes
+          persistentVolumeClaim:
+            claimName: car-rw-pvc
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: g6-assistant
+  namespace: car
+  labels:
+    app: g6-assistant
+spec:
+  type: ClusterIP
+  selector:
+    app: g6-assistant
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
