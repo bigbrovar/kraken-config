@@ -45,6 +45,9 @@ kind: Deployment
 metadata:
   name: searxng
   namespace: media
+  annotations:
+    # Restart when the settings change (settings.yml and limiter.toml are copied in at start-up).
+    configmap.reloader.stakater.com/reload: "searxng-settings"
 spec:
   replicas: 1
   selector:
@@ -62,7 +65,7 @@ spec:
           command:
             - sh
             - -c
-            - cp /config/settings.yml /etc/searxng/settings.yml && chmod 644 /etc/searxng/settings.yml
+            - cp /config/settings.yml /config/limiter.toml /etc/searxng/ && chmod 644 /etc/searxng/settings.yml /etc/searxng/limiter.toml
           volumeMounts:
             - name: settings-configmap
               mountPath: /config

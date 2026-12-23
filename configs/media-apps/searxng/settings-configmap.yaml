@@ -11,6 +11,10 @@ data:
       safe_search: 0
       autocomplete: "google"
       default_lang: "en"
+      # json lets scripts on the home network (the research assistant) read results. html stays the default.
+      formats:
+        - html
+        - json
     server:
       secret_key: ""  # Set from env
       limiter: true
@@ -25,6 +29,15 @@ data:
       request_timeout: 10.0
       max_request_timeout: 20.0
     engines:
+      # Chinese engines (off in SearXNG's defaults): for researching Chinese-market cars and forums.
+      - name: baidu
+        disabled: false
+      - name: sogou
+        disabled: false
+      - name: 360search
+        disabled: false
+      - name: bing
+        disabled: false
       - name: yahoo news
         engine: xpath
         disabled: true
@@ -32,8 +45,7 @@ data:
         engine: xpath
         disabled: true
       - name: reddit
-        engine: json_engine
-        disabled: true
+        disabled: false
       - name: lemmy posts
         engine: lemmy
         disabled: true
@@ -43,3 +55,29 @@ data:
       - name: yacy images
         engine: yacy
         disabled: true
+  # Bot protection (the limiter, server.limiter above) stays on for everyone else. Two settings make it see and
+  # trust the home network instead of mistaking it for a bot:
+  #   trusted_proxies  Traefik's pods (10.42.0.0/16). Traefik keeps the real client IP (externalTrafficPolicy: Local)
+  #                    and passes it in X-Forwarded-For, so SearXNG judges the real client, not Traefik.
+  #   pass_ip          the home LAN 172.42.0.0/23 (flosspad and other home machines): no rate limit or browser
+  #                    checks, so scripts can use the json format. Nothing outside the LAN is exempt.
+  limiter.toml: |
+    [botdetection]
+    ipv4_prefix = 32
+    ipv6_prefix = 48
+    trusted_proxies = [
+      '127.0.0.0/8',
+      '::1',
+      '10.42.0.0/16',
+    ]
+
+    [botdetection.ip_limit]
+    filter_link_local = false
+    link_token = false
+
+    [botdetection.ip_lists]
+    block_ip = []
+    pass_ip = [
+      '172.42.0.0/23',
+    ]
+    pass_searxng_org = true
