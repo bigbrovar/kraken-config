@@ -126,11 +126,17 @@ spec:
 
           # Not on a Raspberry Pi (it was on krakenarm02). Its volume can be
           # attached to one machine at a time, so the old pod must stop
-          # before the new one starts: Recreate, not a rolling update.
+          # before the new one starts: no extra pod (maxSurge 0), and the one
+          # pod may be away (maxUnavailable 1). "Recreate" would say the same,
+          # but the cluster refused that change: server-side apply leaves the
+          # old rollingUpdate values in place, and they are not allowed with it.
           nodeSelector:
             kubernetes.io/arch: amd64
           deploymentStrategy:
-            type: Recreate
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1
 
           # Admin from SealedSecret
           admin:
