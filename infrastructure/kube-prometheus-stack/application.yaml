@@ -57,6 +57,10 @@ spec:
                   - prometheus.homelab.org.ng
 
           prometheusSpec:
+            # Not on a Raspberry Pi: 4 GB is too little, and losing a Pi
+            # must not take the cluster's metrics with it.
+            nodeSelector:
+              kubernetes.io/arch: amd64
             # Retention
             retention: 30d
             retentionSize: 45GB
@@ -119,6 +123,14 @@ spec:
         # ============================================
         grafana:
           enabled: true
+
+          # Not on a Raspberry Pi (it was on krakenarm02). Its volume can be
+          # attached to one machine at a time, so the old pod must stop
+          # before the new one starts: Recreate, not a rolling update.
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          deploymentStrategy:
+            type: Recreate
 
           # Admin from SealedSecret
           admin:
@@ -217,8 +229,15 @@ spec:
                 cpu: 100m
                 memory: 128Mi
 
-            # Single replica
-            replicas: 1
+            # Two replicas on two different machines, and never on a Raspberry
+            # Pi. On 2026-12-23 the single replica was on krakenarm03 when it
+            # lost its network: the cluster could send no alert, and a
+            # StatefulSet pod is not moved off a dead node by itself.
+            # See docs/ai-notes/2026-12-23-monitoring-off-the-pis.md.
+            replicas: 2
+            podAntiAffinity: hard
+            nodeSelector:
+              kubernetes.io/arch: amd64
 
             # Telegram bot token (SealedSecret in configs/sealed-secrets).
             # Mounted at /etc/alertmanager/secrets/alertmanager-telegram/
