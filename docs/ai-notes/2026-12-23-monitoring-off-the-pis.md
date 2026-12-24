@@ -5,7 +5,8 @@
 - **Alertmanager:** `replicas: 2`, `podAntiAffinity: hard` (the two never share a machine), and
   `nodeSelector: kubernetes.io/arch: amd64`.
 - **Prometheus:** the same `nodeSelector`. It already runs on krakenlh02, so it only restarts.
-- **Grafana:** the same `nodeSelector`, and `deploymentStrategy: Recreate`.
+- **Grafana:** the same `nodeSelector`, and a rolling update with `maxSurge: 0` and `maxUnavailable: 1`, so the old
+  pod stops before the new one starts and its volume can follow it.
 
 The amd64 machines that take ordinary pods are krakenlh01, krakenlh02 and krakenlh03. The three control-plane
 machines are amd64 too, but tainted, so nothing lands there.
@@ -39,3 +40,10 @@ tests included). Grafana was on krakenarm02.
 ## Check after sync
     kubectl -n monitoring get pods -o wide | grep -E 'alertmanager|grafana|prometheus-kube'   # none on krakenarm*, two alertmanagers on two machines
     kubectl -n monitoring get pvc | grep alertmanager                                        # two, both Bound
+
+## Correction, the same evening
+The first version set Grafana's `deploymentStrategy` to `Recreate`. The sync applied Alertmanager and Prometheus,
+and failed on Grafana: `spec.strategy.rollingUpdate: Forbidden: may not be specified when strategy type is
+'Recreate'`. ArgoCD applies server-side, which changes `type` and leaves the `rollingUpdate` values the cluster had
+filled in, and the two are not allowed together. Grafana kept running on krakenarm02 the whole time. The strategy
+is now a rolling update with `maxSurge: 0`, which behaves the same for one pod and needs no field removed.
