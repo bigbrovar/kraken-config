@@ -6,8 +6,8 @@
 
 ## Why
 `2026-12-23-monitoring-off-the-pis.md` rests on the three krakenlh machines being the only amd64 ones that take
-ordinary pods. Four new workers, krakenvm01 to 04, end that. They are amd64 VMs, all on the Proxmox host pve2, which
-has a history of going down. The rule that keeps the two Alertmanagers apart only sees four separate nodes, so both
+ordinary pods. Three new workers, krakenvm01 to 03, end that. They are amd64 VMs, all on the Proxmox host pve2, which
+has a history of going down. The rule that keeps the two Alertmanagers apart only sees three separate nodes, so both
 could land on pve2 and go down with it.
 
 Grafana is left as it is: losing it for a while loses no alert, and Kubernetes can move it.
