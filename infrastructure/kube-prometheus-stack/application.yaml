@@ -61,8 +61,8 @@ spec:
             # must not take the cluster's metrics with it.
             nodeSelector:
               kubernetes.io/arch: amd64
-              # krakenlh01 to 03 only. The workers krakenvm01 to 03 are amd64 too, but
-              # all of them are VMs on pve2: the alerting must not depend on that one machine.
+              # krakenlh01 to 03 only, also if amd64 workers are added again as VMs on
+              # pve2: the alerting must not depend on that one machine.
               node.longhorn.io/create-default-disk: "true"
             # Retention
             retention: 30d
@@ -244,8 +244,8 @@ spec:
             podAntiAffinity: hard
             nodeSelector:
               kubernetes.io/arch: amd64
-              # krakenlh01 to 03 only. The workers krakenvm01 to 03 are amd64 too, but
-              # all of them are VMs on pve2: the alerting must not depend on that one machine.
+              # krakenlh01 to 03 only, also if amd64 workers are added again as VMs on
+              # pve2: the alerting must not depend on that one machine.
               node.longhorn.io/create-default-disk: "true"
 
             # Telegram bot token (SealedSecret in configs/sealed-secrets).
