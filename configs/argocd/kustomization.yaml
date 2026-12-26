@@ -1,0 +1,7 @@
+# Argo CD itself: the official install manifest for the pinned release.
+# To upgrade, change the version in the URL. Read the upgrade notes first:
+# https://argo-cd.readthedocs.io/en/stable/operator-manual/upgrading/overview/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.4.19/manifests/install.yaml

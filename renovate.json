@@ -19,7 +19,21 @@
   "kubernetes": {
     "managerFilePatterns": ["/^configs/.+\\.ya?ml$/"]
   },
+  "customManagers": [
+    {
+      "description": "Argo CD's own version, pinned in the URL of its install manifest.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^configs/argocd/kustomization\\.yaml$/"],
+      "matchStrings": ["raw\\.githubusercontent\\.com/(?<depName>argoproj/argo-cd)/(?<currentValue>v[^/]+)/"],
+      "datasourceTemplate": "github-releases"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "Argo CD 3.5 moves to Helm 4, which can render charts differently. Compare every chart before raising this.",
+      "matchPackageNames": ["argoproj/argo-cd"],
+      "allowedVersions": "<3.5.0"
+    },
     {
       "description": "Major upgrades are not opened automatically. Tick the box in the Dependency Dashboard issue to request one.",
       "matchUpdateTypes": ["major"],
