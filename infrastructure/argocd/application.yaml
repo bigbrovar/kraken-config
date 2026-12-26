@@ -1,0 +1,33 @@
+---
+# Argo CD manages its own installation. The version is pinned in
+# configs/argocd/kustomization.yaml.
+# There is no finalizer and no pruning on purpose: deleting this Application,
+# or a bad render, must never delete Argo CD or its CRDs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/bigbrovar/kraken-config.git'
+    targetRevision: HEAD
+    path: configs/argocd
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true  # Required from 3.3: the ApplicationSet CRD is too big for client-side apply
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
