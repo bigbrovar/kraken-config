@@ -113,8 +113,8 @@ spec:
                     labels: {instance: pve}
                   - targets: ['172.42.0.13:9100']
                     labels: {instance: centauri}
-                  - targets: ['172.42.0.4:9100']
-                    labels: {instance: odroid-hc2}
+                  - targets: ['172.42.0.9:9100']
+                    labels: {instance: odroid-hc4}
                   - targets: ['172.42.0.27:9100']
                     labels: {instance: pve2}
 
