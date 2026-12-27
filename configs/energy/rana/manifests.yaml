@@ -60,7 +60,7 @@ spec:
                     values: ["amd64"]
       containers:
         - name: rana
-          image: ghcr.io/bigbrovar/rana:sha-f940d64
+          image: ghcr.io/bigbrovar/rana:sha-1d22bbb
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
