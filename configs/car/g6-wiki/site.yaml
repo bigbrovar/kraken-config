@@ -231,7 +231,7 @@ spec:
           emptyDir:
             sizeLimit: 32Mi
 ---
-# Outbound: the assistant's model API over https, nothing on the home network (as g6-assistant-egress in network-policy.yaml).
+# Outbound: the assistant's model API over https, nothing on the home network (see network-policy.yaml).
 # A policy covers a whole pod, so it holds for the wiki and publish containers too. DNS comes from default-egress-dns-only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -258,3 +258,36 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+---
+# The ingress leads / to g6-wiki and /api to g6-assistant: two Services, one pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: g6-wiki
+  namespace: car
+  labels:
+    app: g6-wiki
+spec:
+  type: ClusterIP
+  selector:
+    app: g6-site
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: g6-assistant
+  namespace: car
+  labels:
+    app: g6-assistant
+spec:
+  type: ClusterIP
+  selector:
+    app: g6-site
+  ports:
+    - name: http
+      port: 80
+      targetPort: api
