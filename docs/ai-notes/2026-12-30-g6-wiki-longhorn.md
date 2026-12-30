@@ -15,7 +15,11 @@ both Services still use the old pods, so the live wiki is not touched.
 - **Rolling back:** `python3 -I pipeline/publish.py --back` in the wiki repo.
 - **If a node fails:** the pod starts on another one when Kubernetes lets go of the volume, which takes some minutes.
 
-## Step 2 (own PR, after a test of the new pod)
+## Test of the new pod, 2026-12-30
+First publish of all 9,083 files (980 MB): 3.5 minutes. A second one with nothing changed: 10 seconds. 5,282 files (every page, and a part of the
+pictures) read back from the pod: all identical to the build. Assistant healthy, notes folder writable, the rest read-only for it.
+
+## Step 2 (own PR)
 The Services `g6-wiki` and `g6-assistant` lead to the pod `g6-site`; the old Deployments, their ConfigMap and network policy, and the NFS
 volumes `truenas-car-pv` and `truenas-car-rw-pv` go. The files on dune stay: the originals live there, and the notes inbox was empty.
 
