@@ -1,0 +1,260 @@
+---
+# The wiki and its assistant from a Longhorn volume (two copies on the storage nodes, in the nightly backup), so that the
+# live site no longer needs dune. One pod, because a Longhorn volume is mounted by one node at a time:
+#
+#   wiki       Caddy, serves /data/current/site                                    (reads only)
+#   assistant  python, runs /data/current/app/assistant/server.py                  (reads only, but for the notes)
+#   publish    does nothing by itself: the wiki repo's pipeline/publish.py sends a release into it with `kubectl exec`
+#
+#   /data/releases/<date>-<sha>/{site,app}   the last 3 releases; unchanged files are hard links, so they take no extra space
+#   /data/current -> releases/<…>            what is live. The assistant notices a new release within a minute
+#   /data/notes                              owner notes saved by the assistant
+#
+# An empty volume is no fault: the wiki answers 404 and the assistant waits until the first release arrives.
+# To see what it did:  kubectl logs -n car deploy/g6-site -c assistant
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: g6-site-data
+  namespace: car
+  labels:
+    app: g6-site
+  annotations:
+    # Never removed by ArgoCD: it holds the notes. The releases can be built again from the wiki repo.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: g6-site-caddy
+  namespace: car
+data:
+  Caddyfile: |
+    {
+      admin off
+      auto_https off
+    }
+    :8080 {
+      respond /healthz 200
+      root * /data/current/site
+      encode gzip
+      file_server
+      handle_errors {
+        @404 expression {err.status_code} == 404
+        rewrite @404 /404.html
+        file_server
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g6-site
+  namespace: car
+  labels:
+    app: g6-site
+  annotations:
+    # Reloader restarts the pod when the key's secret is created or changed (the key is read at start-up).
+    secret.reloader.stakater.com/reload: "g6-assistant"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                # the volume can be mounted by one pod's node at a time
+  selector:
+    matchLabels:
+      app: g6-site
+  template:
+    metadata:
+      labels:
+        app: g6-site
+      annotations:
+        # Raise to restart the pod after changing the Caddyfile above.
+        g6-site/caddyfile-version: "1"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: folders
+          image: caddy:2.11.9-alpine
+          command: ["mkdir", "-p", "/data/releases", "/data/notes"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: wiki
+          # Official multi-arch image (amd64 and arm64), pinned.
+          image: caddy:2.11.9-alpine
+          args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: XDG_CONFIG_HOME
+              value: /tmp
+            - name: XDG_DATA_HOME
+              value: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext: *locked
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: caddy
+        - name: assistant
+          image: python:3.14.11-slim
+          # Waits for the first release. -I isolated, -u unbuffered logs, -B no .pyc on read-only mounts
+          command:
+            - sh
+            - -c
+            - |
+              until [ -f /data/current/app/assistant/server.py ]; do sleep 2; done
+              exec python -I -u -B /data/current/app/assistant/server.py --host 0.0.0.0 --port 8787
+          ports:
+            - name: api
+              containerPort: 8787
+          env:
+            - name: G6_BACKEND
+              value: openrouter:deepseek/deepseek-v4.1-flash-1214
+            - name: G6_RELEASE_LINK
+              value: /data/current
+            - name: G6_DIST
+              value: /data/current/site
+            - name: G6_NOTES_INBOX
+              value: /mnt/notes
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: g6-assistant
+                  key: openrouter-key
+                  optional: true
+            - name: HOME
+              value: /tmp
+          # No readiness probe: an assistant in trouble must not take the wiki beside it off the air.
+          # Healthy as long as there is no release yet.
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -I
+                - -c
+                - "import os, urllib.request as u; os.path.exists('/data/current/app') and u.urlopen('http://127.0.0.1:8787/api/health', timeout=5)"
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          securityContext: *locked
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: data
+              mountPath: /mnt/notes
+              subPath: notes
+            - name: tmp
+              mountPath: /tmp
+              subPath: assistant
+        - name: publish
+          image: python:3.14.11-slim
+          command: ["python", "-I", "-c", "import signal, sys; signal.signal(signal.SIGTERM, lambda *a: sys.exit(0)); signal.pause()"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 512Mi       # a pack of about 60 MB, packed and unpacked in memory
+          securityContext: *locked
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: caddyfile
+          configMap:
+            name: g6-site-caddy
+        - name: data
+          persistentVolumeClaim:
+            claimName: g6-site-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+# Outbound: the assistant's model API over https, nothing on the home network (as g6-assistant-egress in network-policy.yaml).
+# A policy covers a whole pod, so it holds for the wiki and publish containers too. DNS comes from default-egress-dns-only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: g6-site-egress
+  namespace: car
+spec:
+  podSelector:
+    matchLabels:
+      app: g6-site
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 172.42.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
