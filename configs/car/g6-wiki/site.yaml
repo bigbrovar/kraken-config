@@ -45,6 +45,10 @@ data:
       respond /healthz 200
       root * /data/current/site
       encode gzip
+      # Browsers may keep a file but must ask whether it changed before using it (a short 304 answer when not). Without this
+      # an old script could meet a new page for hours after a publish. Files in /_astro have a new name when they change.
+      @named not path /_astro/*
+      header @named Cache-Control no-cache
       file_server
       handle_errors {
         @404 expression {err.status_code} == 404
@@ -76,7 +80,7 @@ spec:
         app: g6-site
       annotations:
         # Raise to restart the pod after changing the Caddyfile above.
-        g6-site/caddyfile-version: "1"
+        g6-site/caddyfile-version: "2"
     spec:
       automountServiceAccountToken: false
       securityContext:
